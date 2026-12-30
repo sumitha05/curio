@@ -1,0 +1,33 @@
+import { cache } from "react";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { auth } from "@/auth";
+import { getDb } from "@/db";
+import { users } from "@/db/schema";
+
+export const authConfigured = Boolean(process.env.AUTH_SECRET && process.env.AUTH_GITHUB_ID);
+
+/** The signed-in user's id, or null. In local development without sign-in set up, a dev user is used. */
+export const getUserId = cache(async (): Promise<string | null> => {
+  await connection(); // always per request, never prerendered
+  let email: string | null = null;
+  if (authConfigured) {
+    email = (await auth())?.user?.email ?? null;
+  } else if (process.env.NODE_ENV !== "production") {
+    email = "dev@curio.local";
+  }
+  if (!email) return null;
+  const db = await getDb();
+  const [user] = await db
+    .insert(users)
+    .values({ email })
+    .onConflictDoUpdate({ target: users.email, set: { email } })
+    .returning({ id: users.id });
+  return user.id;
+});
+
+export async function requireUserId(): Promise<string> {
+  const id = await getUserId();
+  if (!id) redirect("/signin");
+  return id;
+}
