@@ -17,6 +17,7 @@ import {
 import ELK from "elkjs/lib/elk.bundled.js";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { GRAPH_LAYOUT, NODE_HEIGHT, nodeWidth } from "@/lib/graph";
 
 export type GraphConcept = { id: string; title: string; shortDescription: string };
 export type GraphRelationship = { id: string; source: string; target: string; type: string; explanation: string };
@@ -24,9 +25,7 @@ export type GraphRelationship = { id: string; source: string; target: string; ty
 type ConceptNode = Node<{ title: string; connected: boolean; active: boolean }, "concept">;
 
 const elk = new ELK();
-const NODE_HEIGHT = 44;
 const FIT = { padding: 0.15, maxZoom: 1.1, minZoom: 0.55 };
-const nodeWidth = (title: string) => Math.max(72, 34 + title.length * 8);
 
 function ConceptPill({ data }: NodeProps<ConceptNode>) {
   const look = data.active
@@ -61,13 +60,7 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
     elk
       .layout({
         id: "root",
-        layoutOptions: {
-          "elk.algorithm": "stress",
-          "elk.stress.desiredEdgeLength": "190",
-          "elk.spacing.nodeNode": "60",
-          "elk.separateConnectedComponents": "true",
-          "elk.spacing.componentComponent": "70",
-        },
+        layoutOptions: GRAPH_LAYOUT,
         children: concepts.map((c) => ({ id: c.id, width: nodeWidth(c.title), height: NODE_HEIGHT })),
         edges: relationships.map((r) => ({ id: r.id, sources: [r.source], targets: [r.target] })),
       })

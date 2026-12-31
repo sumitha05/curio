@@ -1,0 +1,6 @@
+# The phone app is built with Expo, not Vercel.
+/mobile
+
+# Local only
+/.local-db
+.env*

@@ -19,7 +19,7 @@ const allowed = (env.ALLOWED_EMAILS ?? "")
   .map((e) => e.trim().toLowerCase())
   .filter(Boolean);
 
-function isAllowed(email: string) {
+export function isAllowed(email: string) {
   if (allowed.length === 0) return env.NODE_ENV !== "production";
   return allowed.includes(email);
 }

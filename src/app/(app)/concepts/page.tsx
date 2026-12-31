@@ -1,7 +1,5 @@
-import { and, desc, eq, ilike, or } from "drizzle-orm";
 import Link from "next/link";
-import { getDb } from "@/db";
-import { concepts } from "@/db/schema";
+import { listConcepts } from "@/lib/concepts";
 import { requireUserId } from "@/lib/user";
 
 export default async function ConceptsPage({ searchParams }: PageProps<"/concepts">) {
@@ -9,20 +7,7 @@ export default async function ConceptsPage({ searchParams }: PageProps<"/concept
   const params = await searchParams;
   const q = (Array.isArray(params.q) ? params.q[0] : params.q)?.trim() ?? "";
 
-  const db = await getDb();
-  const pattern = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
-  const rows = await db
-    .select({ id: concepts.id, title: concepts.title, shortDescription: concepts.shortDescription })
-    .from(concepts)
-    .where(
-      and(
-        eq(concepts.userId, userId),
-        q
-          ? or(ilike(concepts.title, pattern), ilike(concepts.shortDescription, pattern), ilike(concepts.detailedNotes, pattern))
-          : undefined,
-      ),
-    )
-    .orderBy(desc(concepts.updatedAt));
+  const rows = await listConcepts(userId, q);
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">

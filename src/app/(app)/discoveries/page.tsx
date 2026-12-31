@@ -1,46 +1,9 @@
-import { and, asc, eq } from "drizzle-orm";
 import Link from "next/link";
-import { getDb } from "@/db";
-import { concepts, relationships } from "@/db/schema";
-import { LED_TO_DISCOVER } from "@/lib/relationships";
+import { type Discovery, getDiscoveries } from "@/lib/concepts";
 import { requireUserId } from "@/lib/user";
 
-type Topic = { id: string; title: string; shortDescription: string; isMaster: boolean };
-type Discovery = Topic & { discoveries: Discovery[] };
-
 export default async function DiscoveriesPage() {
-  const userId = await requireUserId();
-  const db = await getDb();
-  const [topics, links] = await Promise.all([
-    db
-      .select({ id: concepts.id, title: concepts.title, shortDescription: concepts.shortDescription, isMaster: concepts.isMaster })
-      .from(concepts)
-      .where(eq(concepts.userId, userId))
-      .orderBy(asc(concepts.createdAt)),
-    db
-      .select({ from: relationships.sourceConceptId, to: relationships.targetConceptId })
-      .from(relationships)
-      .where(and(eq(relationships.userId, userId), eq(relationships.relationshipType, LED_TO_DISCOVER)))
-      .orderBy(asc(relationships.createdAt)),
-  ]);
-
-  const byId = new Map(topics.map((topic) => [topic.id, topic]));
-  const foundFrom = new Map<string, string[]>();
-  for (const link of links) foundFrom.set(link.from, [...(foundFrom.get(link.from) ?? []), link.to]);
-
-  // Follow the trail from a topic. Another Master topic is listed but not opened up, since it has
-  // its own card. `seen` lists each topic once per card and stops loops.
-  function trail(id: string, seen: Set<string>): Discovery[] {
-    const found = (foundFrom.get(id) ?? []).flatMap((childId) => {
-      const topic = byId.get(childId);
-      if (!topic || seen.has(childId)) return [];
-      seen.add(childId);
-      return [topic];
-    });
-    return found.map((topic) => ({ ...topic, discoveries: topic.isMaster ? [] : trail(topic.id, seen) }));
-  }
-
-  const masters = topics.filter((topic) => topic.isMaster).reverse();
+  const masters = await getDiscoveries(await requireUserId());
 
   return (
     <div className="flex flex-col gap-6 p-6 md:p-8">
@@ -60,7 +23,7 @@ export default async function DiscoveriesPage() {
       ) : (
         <ul className="flex max-w-3xl flex-col gap-4">
           {masters.map((master) => {
-            const discoveries = trail(master.id, new Set([master.id]));
+            const { discoveries } = master;
             return (
               <li key={master.id} className="flex flex-col gap-4 rounded-[14px] bg-panel p-5">
                 <div className="flex flex-wrap items-start gap-3">

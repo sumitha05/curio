@@ -32,6 +32,6 @@ After changing `src/db/schema.ts`, run `npm run db:generate` to create a migrati
 - Milestone 1 (done): app shell, sign-in, database, concept create / edit / delete, search, Quick Capture with a source link.
 - Milestone 2 (done): connect concepts with named relationships (edit, remove, custom types) and the Universe graph with automatic layout, search and focus, and a detail panel.
 - Milestone 3 (in progress): Master and Child topics, and Discoveries listing what each Master topic led to.
-- Milestone 4: PWA and the Android wrapper.
+- Milestone 4 (in progress): the Android app, built with Expo in `mobile/`. iOS comes later from the same code.
 
 The whole data model from the brief is already in `src/db/schema.ts`.

@@ -14,14 +14,14 @@ export function Connections({
   conceptId,
   conceptTitle,
   connections,
-  others,
+  hasOthers,
   usedTypes,
   error,
 }: {
   conceptId: string;
   conceptTitle: string;
   connections: Connection[];
-  others: { id: string; title: string }[];
+  hasOthers: boolean;
   usedTypes: string[];
   error?: string;
 }) {
@@ -67,7 +67,7 @@ export function Connections({
         </details>
       ))}
 
-      {others.length === 0 ? (
+      {!hasOthers ? (
         <p className="text-muted">Capture another concept to connect this one to.</p>
       ) : (
         <form action={createRelationship.bind(null, conceptId)} className="flex flex-col gap-3 rounded-[14px] bg-panel p-4">
@@ -82,7 +82,7 @@ export function Connections({
             <label htmlFor="targetId" className="label">
               Concept
             </label>
-<ConceptPicker name="targetId" id="targetId" placeholder="Search your concepts" excludeId={conceptId} />
+            <ConceptPicker name="targetId" id="targetId" placeholder="Search your concepts" excludeId={conceptId} />
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="explanation" className="label">
