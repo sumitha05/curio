@@ -18,13 +18,13 @@ export function Choice<T extends string | boolean>({ label, options, value, onCh
               accessibilityRole="radio"
               accessibilityState={{ checked: on }}
               onPress={() => onChange(option.value)}
-              style={[styles.option, on && { backgroundColor: color.chip }]}
+              style={[styles.option, on && { backgroundColor: color.accent }]}
             >
-              <Txt bold size={14} tone={on ? "white" : "muted"} style={{ textAlign: "center" }}>
+              <Txt bold size={14} tone={on ? "onAccent" : "muted"} style={{ textAlign: "center" }}>
                 {option.label}
               </Txt>
               {option.hint && (
-                <Txt size={12} tone={on ? "soft" : "muted"} style={{ textAlign: "center" }}>
+                <Txt size={12} tone={on ? "onAccentSoft" : "muted"} style={{ textAlign: "center" }}>
                   {option.hint}
                 </Txt>
               )}
@@ -51,6 +51,6 @@ export function TopicKind({ isMaster, onChange }: { isMaster: boolean; onChange:
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 4, borderRadius: 4, padding: 4, backgroundColor: color.bg },
-  option: { flexGrow: 1, flexBasis: "40%", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 4, paddingHorizontal: 8, paddingVertical: 8 },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 4, borderRadius: 18, borderWidth: 1, borderColor: color.line, padding: 4, backgroundColor: color.panel },
+  option: { flexGrow: 1, flexBasis: "40%", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, paddingHorizontal: 8, paddingVertical: 8 },
 });

@@ -8,7 +8,7 @@ import { Title } from "./ui";
 
 export function IconButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: pressed ? color.raised : "transparent" })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: pressed ? color.chip : "transparent" })}>
       {children}
     </Pressable>
   );
@@ -20,10 +20,10 @@ export function StackScreen({ title, close, children, ref }: { title: string; cl
   const router = useRouter();
   const Icon = close ? X : ArrowLeft;
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: close ? color.panel : color.bg, paddingTop: insets.top }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.bg, paddingTop: insets.top }}>
       <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingVertical: 4, gap: 4 }}>
         <IconButton label={close ? "Close" : "Back"} onPress={() => (router.canGoBack() ? router.back() : router.replace("/concepts"))}>
-          <Icon color={color.ink} size={24} />
+          <Icon color={color.accent} size={24} />
         </IconButton>
         <Title size={26}>{title}</Title>
       </View>

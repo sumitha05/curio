@@ -1,26 +1,20 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { clearSharedPayloads, getSharedPayloads } from "expo-sharing";
-import { useRef, useState } from "react";
-import { type ScrollViewInstance, type TextInputInstance, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, type ScrollViewInstance, type TextInputInstance, View } from "react-native";
 import { TopicKind } from "@/components/Choice";
 import { ConceptPicker, MatchList, Picked, useMatches } from "@/components/ConceptPicker";
+import { Photos } from "@/components/Photos";
 import { StackScreen } from "@/components/Screen";
 import { Button, Field, Label, Notice, Txt } from "@/components/ui";
 import { api, type ConceptMatch, messageFor, type Saved } from "@/lib/api";
+import { findTitle, readShare, repeatsTitle } from "@/lib/page-title";
+import { type Photo, uploadPhoto } from "@/lib/photos";
+import { color } from "@/lib/theme";
 
-/** Splits text shared from another app into a link and the words around it. */
-function readShared() {
-  const text = getSharedPayloads()
-    .map((payload) => payload.value)
-    .join("\n")
-    .trim();
-  const url = text.match(/https?:\/\/\S+/)?.[0] ?? "";
-  const words = text.replace(url, "").trim().replace(/^["“]([\s\S]*)["”]$/, "$1");
-  const short = words.length <= 80 && !words.includes("\n");
-  return { url, title: short ? words : "", note: short ? "" : words };
-}
+const LINK = /^https?:\/\/\S+\.\S+$/i;
 
-type Draft = { title: string; note: string; url: string; isMaster: boolean; existing: ConceptMatch | null; from: { id: string; title: string } | null };
+type Draft = { title: string; note: string; url: string; isMaster: boolean; existing: ConceptMatch | null; from: { id: string; title: string } | null; photos: Photo[] };
 
 export default function Capture() {
   const { shared } = useLocalSearchParams<{ shared?: string }>();
@@ -32,11 +26,14 @@ function CaptureForm() {
   const router = useRouter();
   const params = useLocalSearchParams<{ from?: string; fromTitle?: string; shared?: string }>();
   const [draft, setDraft] = useState<Draft>(() => {
-    const share = params.shared ? readShared() : null;
+    const share = params.shared ? readShare(getSharedPayloads().map((payload) => payload.value).join("\n").trim()) : null;
+    // Without a link, a few shared words are the topic itself. Longer text is a note about it.
+    const isTopic = share && !share.url && share.words.length <= 80 && !share.words.includes("\n");
     return {
-      title: share?.title ?? "",
-      note: share?.note ?? "",
+      title: isTopic ? share.words : "",
+      note: share && !isTopic ? share.words : "",
       url: share?.url ?? "",
+      photos: [],
       isMaster: false,
       existing: null,
       from: params.from ? { id: params.from, title: params.fromTitle ?? "" } : null,
@@ -47,18 +44,64 @@ function CaptureForm() {
   const titleRef = useRef<TextInputInstance>(null);
   const noteRef = useRef<TextInputInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const { title, note, url, isMaster, existing, from } = draft;
+  const { title, note, url, isMaster, existing, from, photos } = draft;
   const set = (change: Partial<Draft>) => setDraft((old) => ({ ...old, ...change }));
   const matches = useMatches(existing ? "" : title);
 
+  // Name the topic from the link, whether it was shared or pasted, unless a name is already there.
+  const [readingLink, setReadingLink] = useState(false);
+  const link = url.trim();
+  useEffect(() => {
+    if (!LINK.test(link)) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      setReadingLink(true);
+      const found = await findTitle(link);
+      if (!live) return;
+      setReadingLink(false);
+      if (!found) return;
+      setDraft((old) => (old.title.trim() || old.existing ? old : { ...old, title: found, note: repeatsTitle(old.note, found) ? "" : old.note }));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      setReadingLink(false);
+    };
+  }, [link]);
+
+  // Once a concept is saved, only photos that didn't upload are left to send again.
+  const [unsent, setUnsent] = useState<{ saved: Saved; photos: Photo[] } | null>(null);
+
+  async function sendPhotos(saved: Saved, waiting: Photo[], then: "save" | "another") {
+    for (let i = 0; i < waiting.length; i++) {
+      try {
+        await uploadPhoto(saved.id, waiting[i]);
+      } catch (error) {
+        const left = waiting.slice(i);
+        setUnsent({ saved, photos: left });
+        setMessage({ text: `“${saved.title}” is saved, but ${left.length === 1 ? "one image wasn’t" : `${left.length} images weren’t`} added. ${messageFor(error)}`, alert: true });
+        return;
+      }
+    }
+    finish(saved, then);
+  }
+
+  function finish(saved: Saved, then: "save" | "another") {
+    setUnsent(null);
+    if (then === "save") return router.replace(`/concept/${saved.id}`);
+    const nextFrom = saved.nextFromId === saved.id ? { id: saved.id, title: saved.title } : saved.nextFromId ? from : null;
+    setDraft({ title: "", note: "", url: "", isMaster: false, existing: null, from: nextFrom, photos: [] });
+    setMessage({ text: `${saved.existed ? "Added to" : "Saved"} “${saved.title}”. What’s next?` });
+    titleRef.current?.focus();
+  }
+
   async function save(then: "save" | "another") {
-    const link = url.trim();
     if (!existing && !title.trim()) {
       setMessage({ text: "Add what you found first.", alert: true });
       scrollRef.current?.scrollTo({ y: 0 });
       return titleRef.current?.focus();
     }
-    if (link && !/^https?:\/\/\S+\.\S+$/i.test(link)) {
+    if (link && !LINK.test(link)) {
       setMessage({ text: "That source link doesn’t look right. It should start with https://", alert: true });
       return scrollRef.current?.scrollTo({ y: 0 });
     }
@@ -74,17 +117,31 @@ function CaptureForm() {
         fromConceptId: from?.id ?? "",
       });
       if (params.shared) clearSharedPayloads();
-      if (then === "save") return router.replace(`/concept/${saved.id}`);
-      const nextFrom = saved.nextFromId === saved.id ? { id: saved.id, title: saved.title } : saved.nextFromId ? from : null;
-      setDraft({ title: "", note: "", url: "", isMaster: false, existing: null, from: nextFrom });
-      setMessage({ text: `${saved.existed ? "Added to" : "Saved"} “${saved.title}”. What’s next?` });
-      titleRef.current?.focus();
+      await sendPhotos(saved, photos, then);
     } catch (error) {
       setMessage({ text: messageFor(error), alert: true });
     } finally {
       setBusy(null);
     }
     scrollRef.current?.scrollTo({ y: 0 });
+  }
+
+  async function retryPhotos() {
+    if (!unsent) return;
+    setBusy("save");
+    setMessage(null);
+    await sendPhotos(unsent.saved, unsent.photos, "save");
+    setBusy(null);
+  }
+
+  if (unsent) {
+    return (
+      <StackScreen title="Quick Capture" close>
+        {message && <Notice alert>{message.text}</Notice>}
+        <Button look="primary" title="Try the images again" busy={busy !== null} onPress={retryPhotos} />
+        <Button title="Continue without them" disabled={busy !== null} onPress={() => finish(unsent.saved, "save")} />
+      </StackScreen>
+    );
   }
 
   return (
@@ -98,8 +155,13 @@ function CaptureForm() {
       ) : (
         <View style={{ gap: 8 }}>
           <Txt bold>What did you find?</Txt>
-          <Field ref={titleRef} large autoFocus accessibilityLabel="What did you find?" value={title} onChangeText={(value) => set({ title: value })} />
-          {matches && matches.length > 0 ? (
+          <Field ref={titleRef} large autoFocus={!params.shared} accessibilityLabel="What did you find?" value={title} onChangeText={(value) => set({ title: value })} />
+          {readingLink && !title ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <ActivityIndicator size="small" color={color.muted} />
+              <Txt size={13} tone="muted">Finding the topic’s name…</Txt>
+            </View>
+          ) : matches && matches.length > 0 ? (
             <>
               <Txt size={13} tone="muted">Already in Curio. Pick one to add to it:</Txt>
               <MatchList
@@ -119,6 +181,15 @@ function CaptureForm() {
       <View style={{ gap: 8 }}>
         <Label optional>{existing ? "What’s new about it?" : "Short note"}</Label>
         <Field ref={noteRef} multiline accessibilityLabel="Short note" value={note} onChangeText={(value) => set({ note: value })} placeholder={existing ? "Added to this concept’s notes" : "What is it, in your own words?"} />
+      </View>
+      <View style={{ gap: 8 }}>
+        <Label optional>Images</Label>
+        <Photos
+          items={photos.map((photo) => ({ key: photo.uri, source: { uri: photo.uri } }))}
+          busy={busy !== null}
+          onAdd={(added) => setDraft((old) => ({ ...old, photos: [...old.photos, ...added.filter((a) => !old.photos.some((p) => p.uri === a.uri))] }))}
+          onRemove={(uri) => setDraft((old) => ({ ...old, photos: old.photos.filter((photo) => photo.uri !== uri) }))}
+        />
       </View>
       <View style={{ gap: 8 }}>
         <Label optional>Came up while exploring</Label>

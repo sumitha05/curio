@@ -44,7 +44,7 @@ export function MatchList({ matches, onPick }: { matches: ConceptMatch[]; onPick
 
 export function Picked({ title, onChange, large }: { title: ReactNode; onChange: () => void; large?: boolean }) {
   return (
-    <View style={[styles.picked, large && { minHeight: 56, borderColor: color.white }]}>
+    <View style={[styles.picked, large && { minHeight: 56, borderColor: color.accent }]}>
       <Txt bold size={large ? 19 : 15} numberOfLines={1} style={{ flex: 1 }}>
         {title}
       </Txt>
@@ -85,7 +85,7 @@ export function ConceptPicker({ value, onChange, excludeId, label }: { value: Va
 }
 
 const styles = StyleSheet.create({
-  list: { borderRadius: 4, overflow: "hidden", backgroundColor: color.raised },
+  list: { borderRadius: 14, borderWidth: 1, borderColor: color.line, overflow: "hidden", backgroundColor: color.panel },
   match: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 8 },
-  picked: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 4, borderWidth: 2, borderColor: "transparent", backgroundColor: color.bg, paddingHorizontal: 14 },
+  picked: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: color.raised, paddingHorizontal: 14 },
 });

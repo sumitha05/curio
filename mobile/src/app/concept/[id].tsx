@@ -4,10 +4,12 @@ import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { Choice, TopicKind } from "@/components/Choice";
 import { ConceptPicker } from "@/components/ConceptPicker";
+import { Photos } from "@/components/Photos";
 import { StackScreen } from "@/components/Screen";
 import { Button, Empty, Eyebrow, Field, Label, Loading, Notice, Txt } from "@/components/ui";
-import { api, type ConceptDetail, type ConceptEdit, type ConceptStatus, type Connection, messageFor, useApi } from "@/lib/api";
-import { color } from "@/lib/theme";
+import { api, type ConceptDetail, type ConceptEdit, type ConceptStatus, type Connection, imageSource, messageFor, useApi } from "@/lib/api";
+import { type Photo, uploadPhoto } from "@/lib/photos";
+import { card, color } from "@/lib/theme";
 
 const STATUSES: { value: ConceptStatus; label: string }[] = [
   { value: "unverified", label: "Unverified" },
@@ -44,6 +46,7 @@ export default function Concept() {
   const router = useRouter();
   const { data, error, reload } = useApi<ConceptDetail>(`/concepts/${id}`);
   const remove = useAction();
+  const photos = useAction();
 
   if (!data) {
     return (
@@ -52,7 +55,23 @@ export default function Concept() {
       </StackScreen>
     );
   }
-  const { concept, connections, sources, usedTypes } = data;
+  const { concept, connections, images = [], sources, usedTypes } = data; // an older site doesn't send images
+
+  const addPhotos = (added: Photo[]) =>
+    photos.run(async () => {
+      try {
+        for (const photo of added) await uploadPhoto(id, photo);
+      } finally {
+        await reload(); // show the ones that made it
+      }
+    });
+
+  function confirmRemovePhoto(imageId: string) {
+    Alert.alert("Remove this image?", undefined, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: () => photos.run(() => api(`/images/${imageId}`, "DELETE").then(reload)) },
+    ]);
+  }
 
   function confirmDelete() {
     Alert.alert(`Delete “${concept.title}”?`, "Its connections are deleted too. This can’t be undone.", [
@@ -77,6 +96,13 @@ export default function Concept() {
       <ConceptForm key={JSON.stringify(concept)} id={id} saved={concept} onSaved={reload} />
 
       <View style={{ gap: 10 }}>
+        <Eyebrow>Images</Eyebrow>
+        {photos.error && <Notice alert>{photos.error}</Notice>}
+        {photos.busy && <Txt tone="muted">Working…</Txt>}
+        <Photos items={images.map((image) => ({ key: image.id, source: imageSource(image.id) }))} busy={photos.busy} onAdd={addPhotos} onRemove={confirmRemovePhoto} />
+      </View>
+
+      <View style={{ gap: 10 }}>
         <Eyebrow>Connections</Eyebrow>
         {connections.length === 0 && <Empty>Not connected to anything yet.</Empty>}
         {connections.map((connection) => (
@@ -89,7 +115,7 @@ export default function Concept() {
         <Eyebrow>Sources</Eyebrow>
         {sources.length === 0 && <Empty>No sources linked yet.</Empty>}
         {sources.map(({ id: sourceId, title, url }) => (
-          <Pressable key={sourceId} accessibilityRole="link" disabled={!url} onPress={() => url && WebBrowser.openBrowserAsync(url)} style={{ minHeight: 48, justifyContent: "center", borderRadius: 10, backgroundColor: color.panel, padding: 14 }}>
+          <Pressable key={sourceId} accessibilityRole="link" disabled={!url} onPress={() => url && WebBrowser.openBrowserAsync(url)} style={{ minHeight: 48, justifyContent: "center", ...card, padding: 14 }}>
             <Txt style={url ? { textDecorationLine: "underline" } : undefined}>{title}</Txt>
           </Pressable>
         ))}
@@ -117,17 +143,17 @@ function ConceptForm({ id, saved, onSaved }: { id: string; saved: ConceptEdit; o
     <View style={{ gap: 18 }}>
       <View style={{ gap: 8 }}>
         <Label>Title</Label>
-        <Field large accessibilityLabel="Title" value={draft.title} onChangeText={(title) => set({ title })} style={{ backgroundColor: color.panel }} />
+        <Field large accessibilityLabel="Title" value={draft.title} onChangeText={(title) => set({ title })} />
       </View>
       <View style={{ gap: 8 }}>
         <Label optional>Short note</Label>
-        <Field multiline accessibilityLabel="Short note" placeholder="What is it, in your own words?" value={draft.shortDescription} onChangeText={(shortDescription) => set({ shortDescription })} style={{ backgroundColor: color.panel }} />
+        <Field multiline accessibilityLabel="Short note" placeholder="What is it, in your own words?" value={draft.shortDescription} onChangeText={(shortDescription) => set({ shortDescription })} />
       </View>
       <View style={{ gap: 8 }}>
         <Label optional>Detailed notes</Label>
-        <Field multiline accessibilityLabel="Detailed notes" value={draft.detailedNotes} onChangeText={(detailedNotes) => set({ detailedNotes })} style={{ backgroundColor: color.panel, minHeight: 130 }} />
+        <Field multiline accessibilityLabel="Detailed notes" value={draft.detailedNotes} onChangeText={(detailedNotes) => set({ detailedNotes })} style={{ minHeight: 130 }} />
       </View>
-      <View style={{ gap: 18, borderRadius: 14, backgroundColor: color.panel, padding: 14 }}>
+      <View style={{ gap: 18 }}>
         <TopicKind isMaster={draft.isMaster} onChange={(isMaster) => set({ isMaster })} />
         <Choice label="How sure is this?" options={STATUSES} value={draft.status} onChange={(status) => set({ status })} />
       </View>
@@ -163,7 +189,7 @@ function ConnectionCard({ connection, onChanged }: { connection: Connection; onC
     });
 
   return (
-    <View style={{ borderRadius: 10, backgroundColor: color.panel }}>
+    <View style={{ ...card }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <Pressable accessibilityRole="button" onPress={() => router.push(`/concept/${connection.otherId}`)} style={({ pressed }) => ({ flex: 1, gap: 2, padding: 14, opacity: pressed ? 0.6 : 1 })}>
           <Txt size={12} tone="muted">{connection.outgoing ? `${connection.type} →` : `← ${connection.type}`}</Txt>
@@ -206,15 +232,15 @@ function NewConnection({ id, title, types, onAdded }: { id: string; title: strin
   }
 
   return (
-    <View style={{ gap: 14, borderRadius: 14, backgroundColor: color.panel, padding: 16 }}>
+    <View style={{ gap: 14, ...card, padding: 16 }}>
       <Txt bold>Connect “{title}” to…</Txt>
       <View style={{ gap: 8 }}>
         <Label>Relationship</Label>
         <Field accessibilityLabel="Relationship" placeholder="Pick one, or type your own" value={type} onChangeText={setType} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {types.map((option) => (
-            <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === type }} onPress={() => setType(option)} hitSlop={4} style={{ minHeight: 40, justifyContent: "center", borderRadius: 20, paddingHorizontal: 14, backgroundColor: option === type ? color.white : color.raised }}>
-              <Txt size={13} tone={option === type ? "bg" : "soft"}>{option}</Txt>
+            <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === type }} onPress={() => setType(option)} hitSlop={4} style={{ minHeight: 40, justifyContent: "center", borderRadius: 20, paddingHorizontal: 14, backgroundColor: option === type ? color.accent : color.raised }}>
+              <Txt size={13} tone={option === type ? "onAccent" : "soft"}>{option}</Txt>
             </Pressable>
           ))}
         </View>

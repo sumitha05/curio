@@ -11,7 +11,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.bg }}>
       <SessionProvider>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Screens />
       </SessionProvider>
     </GestureHandlerRootView>

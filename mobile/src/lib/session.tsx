@@ -1,4 +1,5 @@
 import * as Crypto from "expo-crypto";
+import { Image } from "expo-image";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useState } from "react";
@@ -45,6 +46,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setApiSession(null, () => {});
     setSession(null);
     SecureStore.deleteItemAsync(KEY).catch(() => {});
+    // Saved pictures shouldn't stay on the phone for the next person.
+    Image.clearDiskCache().catch(() => {});
+    Image.clearMemoryCache().catch(() => {});
   }, []);
 
   const start = useCallback(

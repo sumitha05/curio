@@ -3,19 +3,20 @@
     "name": "Curio",
     "slug": "curio",
     "scheme": "curio",
-    "version": "0.1.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#0d1017",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#eae8e4",
     "ios": {
       "bundleIdentifier": "app.curio.mobile",
       "supportsTablet": true
     },
     "android": {
       "package": "app.curio.mobile",
+      "versionCode": 3,
       "adaptiveIcon": {
-        "backgroundColor": "#0d1017",
+        "backgroundColor": "#2a42aa",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -35,9 +36,17 @@
       "expo-web-browser",
       "expo-system-ui",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Curio uses the photos you pick to add them to your concepts.",
+          "cameraPermission": "Curio uses the camera so you can add a photo to a concept.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-status-bar",
         {
-          "style": "light"
+          "style": "dark"
         }
       ],
       [
@@ -53,7 +62,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0d1017",
+          "backgroundColor": "#2a42aa",
           "image": "./assets/splash-icon.png",
           "imageWidth": 140
         }
@@ -63,7 +72,9 @@
         {
           "android": {
             "enabled": true,
-            "singleShareMimeTypes": ["text/plain"]
+            "singleShareMimeTypes": [
+              "text/plain"
+            ]
           },
           "ios": {
             "enabled": true,
@@ -73,7 +84,8 @@
             }
           }
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true

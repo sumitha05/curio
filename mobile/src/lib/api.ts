@@ -11,6 +11,7 @@ export type ConceptEdit = { title: string; shortDescription: string; detailedNot
 export type ConceptDetail = {
   concept: ConceptEdit & { id: string };
   connections: Connection[];
+  images: { id: string }[];
   sources: { id: string; title: string; url: string | null }[];
   usedTypes: string[];
 };
@@ -38,6 +39,8 @@ const MESSAGES: Record<string, string> = {
   missing: "Pick a concept and a relationship.",
   self: "A concept can’t be connected to itself.",
   duplicate: "That connection already exists.",
+  "image-limit": "A concept can have up to 12 images.",
+  "image-invalid": "That image couldn’t be used. Try a different one.",
   "not-found": "This concept no longer exists.",
 };
 export const messageFor = (error: unknown) =>
@@ -78,6 +81,9 @@ export async function api<T>(path: string, method: "GET" | "POST" | "PATCH" | "D
   }
   return data as T;
 }
+
+/** Where to load a saved picture from. Pictures are private, so the request is signed in. */
+export const imageSource = (id: string) => ({ uri: `${SITE}/api/v1/images/${id}`, headers: { Authorization: `Bearer ${token ?? ""}` } });
 
 /** Loads a path, and again each time the screen comes back into view. */
 export function useApi<T>(path: string) {

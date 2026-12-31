@@ -6,10 +6,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconButton } from "@/components/Screen";
 import { Empty, Field, Loading, Notice, Title, Txt } from "@/components/ui";
 import { type ConceptMatch, messageFor, useApi } from "@/lib/api";
-import { color } from "@/lib/theme";
+import { useTabBarSpace } from "@/lib/tab-bar";
+import { card, color } from "@/lib/theme";
 
 export default function Concepts() {
   const insets = useSafeAreaInsets();
+  const tabBarSpace = useTabBarSpace();
   const router = useRouter();
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
@@ -32,24 +34,24 @@ export default function Concepts() {
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <Title style={{ flex: 1 }}>Concepts</Title>
           <IconButton label="Account" onPress={() => router.push("/account")}>
-            <CircleUser color={color.muted} size={24} />
+            <CircleUser color={color.accent} size={24} />
           </IconButton>
         </View>
-        <Field accessibilityLabel="Search concepts" placeholder="Search concepts" value={text} onChangeText={setText} autoCorrect={false} returnKeyType="search" style={{ backgroundColor: color.panel }} />
+        <Field accessibilityLabel="Search concepts" placeholder="Search concepts" value={text} onChangeText={setText} autoCorrect={false} returnKeyType="search" />
         {data && error ? <Notice alert>{messageFor(error)}</Notice> : null}
       </View>
       <FlatList
         data={data ?? []}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: 10, paddingHorizontal: 20, paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.muted} colors={[color.bg]} />}
+        contentContainerStyle={{ gap: 10, paddingHorizontal: 20, paddingBottom: tabBarSpace }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.muted} colors={[color.accent]} />}
         ListEmptyComponent={data ? <Empty>{q ? "Nothing matches that search." : "No concepts yet. Tap + to capture the first thing you find."}</Empty> : <Loading error={error} retry={reload} />}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => router.push(`/concept/${item.id}`)} style={({ pressed }) => ({ gap: 4, borderRadius: 14, padding: 18, backgroundColor: pressed ? color.raised : color.panel })}>
-            <Title size={23} accessibilityRole="text">{item.title}</Title>
-            <Txt tone="muted" numberOfLines={3}>{item.shortDescription || "Quick capture · add a description"}</Txt>
-            {item.isMaster && <Txt size={12} tone="soft">Master topic</Txt>}
+          <Pressable accessibilityRole="button" onPress={() => router.push(`/concept/${item.id}`)} style={({ pressed }) => [card, { gap: 4, padding: 18, opacity: pressed ? 0.7 : 1 }, item.isMaster && { backgroundColor: color.accent }]}>
+            <Title size={23} accessibilityRole="text" style={item.isMaster && { color: color.onAccent }}>{item.title}</Title>
+            <Txt tone={item.isMaster ? "onAccentSoft" : "muted"} numberOfLines={3}>{item.shortDescription || "Quick capture · add a description"}</Txt>
+            {item.isMaster && <Txt bold size={12} tone="onAccent">Master topic</Txt>}
           </Pressable>
         )}
       />

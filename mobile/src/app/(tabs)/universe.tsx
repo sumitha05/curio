@@ -8,6 +8,7 @@ import Svg, { Line } from "react-native-svg";
 import { MatchList } from "@/components/ConceptPicker";
 import { Button, Empty, Eyebrow, Field, Loading, Notice, Title, Txt } from "@/components/ui";
 import { type Graph, type GraphNode, messageFor, useApi } from "@/lib/api";
+import { useTabBarSpace } from "@/lib/tab-bar";
 import { color } from "@/lib/theme";
 
 const MIN_ZOOM = 0.2;
@@ -36,7 +37,7 @@ export default function Universe() {
         <Title>Universe</Title>
         {data && data.concepts.length > 0 && (
           <View>
-            <Field accessibilityLabel="Find a concept" placeholder="Find a concept" value={query} onChangeText={setQuery} autoCorrect={false} style={{ backgroundColor: color.panel }} />
+            <Field accessibilityLabel="Find a concept" placeholder="Find a concept" value={query} onChangeText={setQuery} autoCorrect={false} />
             {matches.length > 0 && (
               <View style={styles.matches}>
                 <MatchList matches={matches.map((m) => ({ ...m, shortDescription: "", isMaster: false }))} onPick={(match) => goTo(match.id)} />
@@ -66,6 +67,7 @@ function GraphCanvas({ graph, selectedId, focus, onSelect }: { graph: Graph; sel
   const [view, setView] = useState({ width: 0, height: 0 });
   const x = useSharedValue(0);
   const y = useSharedValue(0);
+  const tabBarSpace = useTabBarSpace();
   const zoom = useSharedValue(1);
 
   const { nodes, width, height } = useMemo(() => {
@@ -124,7 +126,8 @@ function GraphCanvas({ graph, selectedId, focus, onSelect }: { graph: Graph; sel
       <View
         collapsable={false}
         style={{ flex: 1, overflow: "hidden" }}
-        onLayout={({ nativeEvent: { layout } }) => setView({ width: layout.width, height: layout.height })}
+        // The bar covers the bottom of the graph, unless the details panel is already above it.
+        onLayout={({ nativeEvent: { layout } }) => setView({ width: layout.width, height: layout.height - (selectedId ? 0 : tabBarSpace) })}
       >
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => onSelect(null)} />
         <Animated.View pointerEvents="box-none" style={[{ position: "absolute", width, height, transformOrigin: "0 0" }, moved]}>
@@ -141,7 +144,7 @@ function GraphCanvas({ graph, selectedId, focus, onSelect }: { graph: Graph; sel
                   y1={a.y + a.height / 2}
                   x2={b.x + b.width / 2}
                   y2={b.y + b.height / 2}
-                  stroke={active ? color.white : color.dash}
+                  stroke={active ? color.accent : color.line}
                   strokeWidth={active ? 2 : 1.5}
                 />
               );
@@ -159,7 +162,7 @@ function GraphCanvas({ graph, selectedId, focus, onSelect }: { graph: Graph; sel
                 onPress={() => onSelect(node.id)}
                 style={[styles.node, { left: node.x, top: node.y, width: node.width, height: node.height }, !linked && styles.loose, active && styles.active]}
               >
-                <Txt bold={active} size={14} tone={active ? "white" : linked ? "ink" : "muted"} numberOfLines={1} allowFontScaling={false}>
+                <Txt bold={active} size={14} tone={active ? "onAccent" : linked ? "ink" : "muted"} numberOfLines={1} allowFontScaling={false}>
                   {node.title}
                 </Txt>
               </Pressable>
@@ -173,6 +176,7 @@ function GraphCanvas({ graph, selectedId, focus, onSelect }: { graph: Graph; sel
 
 function Details({ graph, selected, onGo, onClose }: { graph: Graph; selected: GraphNode; onGo: (id: string) => void; onClose: () => void }) {
   const router = useRouter();
+  const tabBarSpace = useTabBarSpace();
   const titles = new Map(graph.concepts.map((c) => [c.id, c.title]));
   const connections = graph.relationships.filter((r) => r.source === selected.id || r.target === selected.id);
   return (
@@ -194,7 +198,7 @@ function Details({ graph, selected, onGo, onClose }: { graph: Graph; selected: G
           );
         })}
       </ScrollView>
-      <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingBottom: 14 }}>
+      <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingBottom: tabBarSpace }}>
         <Button style={{ flex: 1 }} title="Close" onPress={onClose} />
         <Button look="outline" style={{ flex: 1 }} title="Open full note" onPress={() => router.push(`/concept/${selected.id}`)} />
       </View>
@@ -204,8 +208,8 @@ function Details({ graph, selected, onGo, onClose }: { graph: Graph; selected: G
 
 const styles = StyleSheet.create({
   matches: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4 },
-  node: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 10, backgroundColor: color.chip },
-  loose: { backgroundColor: color.panel, borderWidth: 1, borderStyle: "dashed", borderColor: "#5a667a" },
-  active: { backgroundColor: color.chip, borderWidth: 2, borderStyle: "solid", borderColor: color.white },
-  details: { maxHeight: "48%", backgroundColor: color.panel, borderTopWidth: 1, borderTopColor: color.raised },
+  node: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 10, borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
+  loose: { backgroundColor: color.bg, borderStyle: "dashed", borderColor: color.line },
+  active: { backgroundColor: color.accent, borderStyle: "solid", borderColor: color.accent },
+  details: { maxHeight: "58%", borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: color.panel, borderWidth: 1, borderBottomWidth: 0, borderColor: color.accent },
 });
