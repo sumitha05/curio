@@ -70,6 +70,7 @@ async function apiUserId(request: Request): Promise<string | null> {
 
 export type Body = Record<string, unknown>;
 export const str = (body: Body, key: string) => (typeof body[key] === "string" ? body[key].trim() : "");
+export const list = (body: Body, key: string) => (Array.isArray(body[key]) ? body[key].filter((item): item is string => typeof item === "string") : undefined);
 export const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 /** Wraps an API handler: signs the user in, reads the JSON body, and never caches the answer. */

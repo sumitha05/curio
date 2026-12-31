@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { CaptureForm } from "./CaptureForm";
 import { getDb } from "@/db";
 import { concepts } from "@/db/schema";
+import { listTags } from "@/lib/concepts";
 import { requireUserId } from "@/lib/user";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,7 +31,7 @@ export async function Capture({ searchParams }: Pick<PageProps<"/capture">, "sea
         </p>
       )}
       {/* The key resets the form after "Save and add another". */}
-      <CaptureForm key={`${n}`} exploring={exploring} />
+      <CaptureForm key={`${n}`} exploring={exploring} knownTags={await listTags(userId)} />
     </div>
   );
 }

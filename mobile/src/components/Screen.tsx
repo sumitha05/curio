@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { ArrowLeft, X } from "lucide-react-native";
+import { ChevronLeft, X } from "lucide-react-native";
 import type { ReactNode, Ref } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,8 +15,8 @@ export function IconButton({ label, onPress, children }: { label: string; onPres
   );
 }
 
-/** A screen opened over the tabs: a header with a way back, and a scrolling form. A `sheet` slides up and is pulled down to close. */
-export function StackScreen({ title, sheet, children, ref }: { title: string; sheet?: boolean; children: ReactNode; ref?: Ref<ScrollViewInstance> }) {
+/** A screen opened over the tabs: a header with a way back, and a scrolling form. `action` goes at the end of the header. A `sheet` slides up and is pulled down to close. */
+export function StackScreen({ title, sheet, action, children, ref }: { title: string; sheet?: boolean; action?: ReactNode; children: ReactNode; ref?: Ref<ScrollViewInstance> }) {
   const color = useColor();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -36,9 +36,10 @@ export function StackScreen({ title, sheet, children, ref }: { title: string; sh
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingVertical: 4, gap: 4 }}>
           <IconButton label="Back" onPress={leave}>
-            <ArrowLeft color={color.accent} size={24} />
+            <ChevronLeft color={color.accent} size={28} />
           </IconButton>
-          <Title size={26} style={{ flexShrink: 1 }}>{title}</Title>
+          <Title size={26} style={{ flex: 1 }}>{title}</Title>
+          {action}
         </View>
       )}
       <ScrollView ref={ref} nestedScrollEnabled={sheet} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 20, padding: 20, paddingTop: 8, paddingBottom: insets.bottom + 32 }}>

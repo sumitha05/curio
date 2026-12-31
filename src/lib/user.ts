@@ -18,15 +18,16 @@ export async function userIdForEmail(email: string): Promise<string> {
   return user.id;
 }
 
-/** The signed-in user's id, or null. In local development without sign-in set up, a dev user is used. */
-export const getUserId = cache(async (): Promise<string | null> => {
+/** The signed-in user's email, or null. In local development without sign-in set up, a dev user is used. */
+export const getUserEmail = cache(async (): Promise<string | null> => {
   await connection(); // always per request, never prerendered
-  let email: string | null = null;
-  if (authConfigured) {
-    email = (await auth())?.user?.email?.toLowerCase() ?? null;
-  } else if (process.env.NODE_ENV !== "production") {
-    email = "dev@curio.local";
-  }
+  if (authConfigured) return (await auth())?.user?.email?.toLowerCase() ?? null;
+  return process.env.NODE_ENV !== "production" ? "dev@curio.local" : null;
+});
+
+/** The signed-in user's id, or null. */
+export const getUserId = cache(async (): Promise<string | null> => {
+  const email = await getUserEmail();
   return email ? userIdForEmail(email) : null;
 });
 

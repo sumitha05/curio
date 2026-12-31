@@ -3,7 +3,7 @@
     "name": "Curio",
     "slug": "curio",
     "scheme": "curio",
-    "version": "0.5.1",
+    "version": "0.5.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "app.curio.mobile",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#2a42aa",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -87,6 +87,14 @@
         }
       ],
       "expo-image",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2a42aa",
+          "enableRemoteNotifications": false
+        }
+      ],
       "./plugins/release-signing",
       "./plugins/ios-transitions"
     ],

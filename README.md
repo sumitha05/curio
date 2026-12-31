@@ -30,8 +30,8 @@ After changing `src/db/schema.ts`, run `npm run db:generate` to create a migrati
 ## Status
 
 - Milestone 1 (done): app shell, sign-in, database, concept create / edit / delete, search, Quick Capture with a source link.
-- Milestone 2 (done): connect concepts with named relationships (edit, remove, custom types) and the Universe graph with automatic layout, search and focus, and a detail panel.
-- Milestone 3 (in progress): Master and Child topics, and Discoveries listing what each Master topic led to.
+- Milestone 2 (done): connect concepts with named relationships (edit, remove, custom types) and the Brain graph (`/universe`) with automatic layout, search and focus, and a detail panel.
+- Milestone 3 (in progress): Master and Child topics, and Curios (`/discoveries`) listing what each Master topic led to. From 10 Master topics on, Curio suggests one to revise (`src/lib/revision.ts`), and the app reminds you with a notification. Topics saved with “Explore later” wait in Rabbit Holes, on the same page, until they are started. What is written about a topic is kept as dated notes with images (`notes`), as a small kind of HTML that both editors share (`src/lib/rich-text.ts`). A topic can have tags and a type (Verified, Proposed or Personal view), and its page saves changes by itself (`src/lib/use-auto-save.ts`).
 - Milestone 4 (in progress): the Android app, built with Expo in `mobile/`. iOS comes later from the same code.
 
 The whole data model from the brief is already in `src/db/schema.ts`.

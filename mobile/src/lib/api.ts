@@ -4,22 +4,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export const SITE = process.env.EXPO_PUBLIC_SITE_URL ?? "https://curio-ashen-sigma.vercel.app";
 
 export type ConceptMatch = { id: string; title: string; shortDescription: string; isMaster: boolean };
-export type Discovery = ConceptMatch & { discoveries: Discovery[] };
+export type ConceptSummary = ConceptMatch & { status: ConceptStatus; tags: string[] };
+export type Discovery = ConceptSummary & { discoveries: Discovery[] };
+export type RabbitHole = { id: string; title: string; shortDescription: string; url: string | null; from: string | null };
 export type Connection = { id: string; outgoing: boolean; type: string; explanation: string; otherId: string; otherTitle: string };
 export type ConceptStatus = "unverified" | "verified" | "proposed" | "personal";
-export type ConceptEdit = { title: string; shortDescription: string; detailedNotes: string; status: ConceptStatus; isMaster: boolean };
+export type ConceptEdit = { title: string; shortDescription: string; tags: string[]; status: ConceptStatus; isMaster: boolean };
+/** One entry of a topic's timeline: what was written, as HTML, and its images. */
+export type Entry = { id: string; at: string; html: string; images: string[] };
 export type ConceptDetail = {
-  concept: ConceptEdit & { id: string };
+  concept: ConceptEdit & { id: string; exploreLater?: boolean };
   connections: Connection[];
-  images: { id: string }[];
+  timeline: Entry[]; // newest first
   sources: { id: string; title: string; url: string | null }[];
   usedTypes: string[];
 };
-export type Saved = { id: string; title: string; existed: boolean; nextFromId: string | null };
-export type GraphNode = { id: string; title: string; shortDescription: string; x: number; y: number; width: number; height: number };
+export type Saved = { id: string; title: string; existed: boolean; noteId: string | null; exploreLater?: boolean; nextFromId: string | null; duplicate?: undefined };
+/** Nothing was saved yet: a topic of the same name exists, and it is unclear whether this belongs in it. */
+export type SameName = { duplicate: { id: string; title: string } };
+export type GraphNode = ConceptSummary & { images: string[]; x: number; y: number; z: number; width: number; height: number };
 export type Graph = {
-  width: number;
-  height: number;
+  brain: { width: number; height: number }; // centred on 0, 0
   concepts: GraphNode[];
   relationships: { id: string; source: string; target: string; type: string; explanation: string }[];
 };
@@ -39,7 +44,7 @@ const MESSAGES: Record<string, string> = {
   missing: "Pick a concept and a relationship.",
   self: "A concept can’t be connected to itself.",
   duplicate: "That connection already exists.",
-  "image-limit": "A concept can have up to 12 images.",
+  "image-limit": "This topic has all the images it can hold (60).",
   "image-invalid": "That image couldn’t be used. Try a different one.",
   "not-found": "This concept no longer exists.",
 };

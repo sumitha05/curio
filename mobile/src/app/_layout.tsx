@@ -4,6 +4,7 @@ import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { UpdatePrompt } from "@/components/UpdatePrompt";
+import { RevisionProvider } from "@/lib/revision";
 import { SessionProvider, useSession } from "@/lib/session";
 import { UpdateProvider } from "@/lib/update";
 import { ThemeProvider, useColor, useTheme } from "@/lib/theme";
@@ -31,9 +32,11 @@ function Root() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.bg }}>
       <UpdateProvider>
         <SessionProvider>
-          <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-          <Screens />
-          <UpdatePrompt />
+          <RevisionProvider>
+            <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+            <Screens />
+            <UpdatePrompt />
+          </RevisionProvider>
         </SessionProvider>
       </UpdateProvider>
     </GestureHandlerRootView>
@@ -55,7 +58,8 @@ function Screens() {
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
         <Stack.Screen name="capture" options={{ presentation: "formSheet", sheetAllowedDetents: [0.94], sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
         <Stack.Screen name="concept/[id]" />
-        <Stack.Screen name="account" />
+        <Stack.Screen name="note" />
+        <Stack.Screen name="revise/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!session} redirectTo="(tabs)">
         <Stack.Screen name="sign-in" options={{ animation: "fade" }} />

@@ -20,6 +20,12 @@ const light = {
   ink: "#141922",
   soft: "#3a4558",
   muted: "#566074",
+  verified: "#0b6b45",
+  verifiedTint: "#d9f5e6",
+  proposed: "#7d4e00",
+  proposedTint: "#ffedc4",
+  personal: "#a3245c",
+  personalTint: "#ffdfea",
 };
 export type Colors = typeof light;
 const dark: Colors = {
@@ -38,6 +44,12 @@ const dark: Colors = {
   ink: "#e8eaf0",
   soft: "#c5cbd6",
   muted: "#a0a9b8",
+  verified: "#6fe3ad",
+  verifiedTint: "#12392b",
+  proposed: "#ffd166",
+  proposedTint: "#3d3010",
+  personal: "#ff9fc0",
+  personalTint: "#47192f",
 };
 
 // Font files are embedded at build time (see app.json).

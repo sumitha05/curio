@@ -1,5 +1,5 @@
 import { editConcept, getConcept, removeConcept } from "@/lib/concepts";
-import { api, fail, str } from "@/lib/mobile";
+import { api, fail, list, str } from "@/lib/mobile";
 
 type Context = RouteContext<"/api/v1/concepts/[id]">;
 
@@ -12,14 +12,17 @@ export async function GET(request: Request, { params }: Context) {
 
 export async function PATCH(request: Request, { params }: Context) {
   return api(request, async (userId, body) => {
-    const title = str(body, "title");
-    if (!title) return fail("title", 400);
+    // Only what is sent changes.
+    const text = (key: string) => (key in body ? str(body, key) : undefined);
+    const title = text("title");
+    if (title === "") return fail("title", 400);
     const updated = await editConcept(userId, (await params).id, {
       title,
-      shortDescription: str(body, "shortDescription"),
-      detailedNotes: str(body, "detailedNotes"),
-      status: str(body, "status"),
-      isMaster: body.isMaster === true,
+      shortDescription: text("shortDescription"),
+      detailedNotes: text("detailedNotes"),
+      status: text("status"),
+      tags: list(body, "tags"),
+      isMaster: "isMaster" in body ? body.isMaster === true : undefined,
     });
     return updated ? Response.json({ ok: true }) : fail("not-found", 404);
   });

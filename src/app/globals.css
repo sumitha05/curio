@@ -18,6 +18,12 @@
   --ink: #141922;
   --soft: #3a4558;
   --muted: #566074;
+  --verified: #0b6b45;
+  --verified-tint: #d9f5e6;
+  --proposed: #7d4e00;
+  --proposed-tint: #ffedc4;
+  --personal: #a3245c;
+  --personal-tint: #ffdfea;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -35,6 +41,12 @@
   --ink: #e8eaf0;
   --soft: #c5cbd6;
   --muted: #a0a9b8;
+  --verified: #6fe3ad;
+  --verified-tint: #12392b;
+  --proposed: #ffd166;
+  --proposed-tint: #3d3010;
+  --personal: #ff9fc0;
+  --personal-tint: #47192f;
 }
 
 @theme inline {
@@ -52,6 +64,12 @@
   --color-ink: var(--ink);
   --color-soft: var(--soft);
   --color-muted: var(--muted);
+  --color-verified: var(--verified);
+  --color-verified-tint: var(--verified-tint);
+  --color-proposed: var(--proposed);
+  --color-proposed-tint: var(--proposed-tint);
+  --color-personal: var(--personal);
+  --color-personal-tint: var(--personal-tint);
   --font-sans: "DM Sans Variable", system-ui, sans-serif;
   --font-display: "Bebas Neue", sans-serif;
 }
@@ -97,32 +115,89 @@ body {
   .eyebrow {
     @apply text-xs font-semibold tracking-[0.08em] text-muted uppercase;
   }
+  /* A note, both while reading and writing. */
+  .rich {
+    @apply flex flex-col gap-1.5 text-sm leading-6 break-words;
+    h1 {
+      @apply mt-1 text-2xl leading-8 font-semibold;
+    }
+    h2 {
+      @apply mt-1 text-xl leading-7 font-semibold;
+    }
+    h3 {
+      @apply text-base font-semibold;
+    }
+    b,
+    strong {
+      @apply font-semibold;
+    }
+    a {
+      @apply text-accent underline;
+    }
+    ul {
+      @apply list-disc pl-5;
+    }
+    ol {
+      @apply list-decimal pl-5;
+    }
+    ul[data-type="checkbox"] {
+      @apply list-none pl-0;
+      li {
+        @apply relative flex min-h-6 gap-2 pl-7;
+      }
+      /* The box, when reading. The editor brings its own. */
+      li:not(:has(> label))::before {
+        content: "";
+        @apply absolute top-1 left-0 size-4 rounded-[5px] border-2 border-line;
+      }
+      li[checked]:not(:has(> label))::before {
+        content: "✓";
+        @apply flex items-center justify-center border-accent bg-accent text-[11px] font-semibold text-panel;
+      }
+      li > label {
+        @apply absolute top-1 left-0 flex;
+      }
+      li input {
+        @apply size-4 cursor-pointer accent-fill;
+      }
+      li[checked],
+      li:has(input:checked) > div {
+        @apply text-muted line-through;
+      }
+    }
+    blockquote {
+      @apply border-l-[3px] border-accent pl-3 text-soft;
+    }
+    code,
+    codeblock {
+      @apply rounded-[6px] bg-chip font-mono text-[13px];
+    }
+    code {
+      @apply px-1 py-0.5;
+    }
+    codeblock {
+      @apply block rounded-[10px] px-3 py-2;
+    }
+    p.is-editor-empty:first-child::before {
+      content: attr(data-placeholder);
+      @apply pointer-events-none float-left h-0 text-muted;
+    }
+  }
   .display {
     @apply font-display text-ink tracking-[0.03em] font-normal;
   }
-}
-
-.react-flow {
-  --xy-background-color-default: transparent;
-  --xy-controls-button-background-color-default: var(--panel);
-  --xy-controls-button-background-color-hover-default: var(--raised);
-  --xy-controls-button-color-default: var(--accent);
-  --xy-controls-button-color-hover-default: var(--accent);
-  --xy-controls-button-border-color-default: transparent;
-  --xy-controls-box-shadow-default: none;
-}
-.react-flow__controls-button {
-  width: 44px;
-  height: 44px;
 }
 
 /* Motion. iOS's curve: quick to start, then a long, soft landing. The phone app uses the same one. */
 :root {
   --ios: cubic-bezier(0.32, 0.72, 0, 1);
 }
+.segment-on {
+  transition: translate 0.42s var(--ios);
+}
 .glide {
   transition: 0.42s var(--ios);
-  transition-property: top, left, width, max-width, padding, opacity, color;
+  transition-property: top, left, width, max-width, margin, padding, opacity, color;
 }
 
 /* A bottom sheet on phones, a centred window on larger screens. */
@@ -153,7 +228,10 @@ body {
   }
 }
 .details {
-  transition: translate 0.45s var(--ios);
+  transition: translate 0.5s var(--ios);
+  &[data-closing] {
+    translate: 0 100%;
+  }
   @starting-style {
     translate: 0 100%;
   }
@@ -180,19 +258,16 @@ body {
   pointer-events: none;
 }
 ::view-transition-group(tab-bar),
-::view-transition-group(sidebar),
-::view-transition-group(theme-toggle) {
+::view-transition-group(sidebar) {
   animation: none;
   z-index: 10;
 }
 ::view-transition-old(tab-bar),
-::view-transition-old(sidebar),
-::view-transition-old(theme-toggle) {
+::view-transition-old(sidebar) {
   display: none;
 }
 ::view-transition-new(tab-bar),
-::view-transition-new(sidebar),
-::view-transition-new(theme-toggle) {
+::view-transition-new(sidebar) {
   animation: none;
 }
 @keyframes slide-from {
@@ -304,6 +379,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .glide,
+  .segment-on,
   .details,
   .sheet,
   .sheet::backdrop {

@@ -1,136 +1,210 @@
 "use client";
 
-import "@xyflow/react/style.css";
-import {
-  Controls,
-  type Edge,
-  Handle,
-  type Node,
-  type NodeProps,
-  Position,
-  ReactFlow,
-  ReactFlowProvider,
-  useEdgesState,
-  useNodesState,
-  useReactFlow,
-} from "@xyflow/react";
-import ELK from "elkjs/lib/elk.bundled.js";
+import { Feather, type LucideIcon, Maximize, Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { GRAPH_LAYOUT, NODE_HEIGHT, nodeWidth } from "@/lib/graph";
+import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Badges } from "@/components/Badges";
+import { findable } from "@/lib/tags";
+import { Brain } from "@/components/Brain";
+import { BRAIN, layoutGraph, NODE_HEIGHT, nodeWidth, randomTopic } from "@/lib/graph";
+import { BRAIN_LAYER, brainSurface, clarity, facing, lineBetween, lineLayer, type Pose, project, reachOf, REST, REST_TILT, topicLayer } from "@/lib/orbit";
 
-export type GraphConcept = { id: string; title: string; shortDescription: string };
+export type GraphConcept = { id: string; title: string; shortDescription: string; isMaster: boolean; status: string; tags: string[]; images: string[] };
 export type GraphRelationship = { id: string; source: string; target: string; type: string; explanation: string };
 
-type ConceptNode = Node<{ title: string; connected: boolean; active: boolean }, "concept">;
+type Camera = { x: number; y: number; zoom: number }; // x and y: how far the brain is from the middle of the area
+const MIN_ZOOM = 0.2;
+const MAX_ZOOM = 2.5;
+const LINE = 100; // each line is drawn this long, then stretched
 
-const elk = new ELK();
-const FIT = { padding: 0.15, maxZoom: 1.1, minZoom: 0.55 };
-
-function ConceptPill({ data }: NodeProps<ConceptNode>) {
-  const look = data.active
-    ? "bg-fill font-semibold text-on-fill"
-    : data.connected
-      ? "bg-tint text-ink"
-      : "border border-dashed border-line bg-bg text-muted";
-  return (
-    <div className={`flex h-11 cursor-pointer items-center justify-center rounded-full px-4 text-sm whitespace-nowrap ${look}`}>
-      <Handle type="target" position={Position.Top} className="!top-1/2 !left-1/2 !opacity-0" isConnectable={false} />
-      {data.title}
-      <Handle type="source" position={Position.Top} className="!top-1/2 !left-1/2 !opacity-0" isConnectable={false} />
-    </div>
-  );
-}
-
-const nodeTypes = { concept: ConceptPill };
-
-function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relationships: GraphRelationship[] }) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<ConceptNode>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+export function GraphView({ concepts, relationships }: { concepts: GraphConcept[]; relationships: GraphRelationship[] }) {
+  const [selection, setSelection] = useState<{ id: string } | null>(null); // a new object each time, so choosing it again brings it back to the front
   const [query, setQuery] = useState("");
-  const flow = useReactFlow();
+  const areaRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const selectedId = selection?.id ?? null;
 
-  const connectedIds = useMemo(() => new Set(relationships.flatMap((r) => [r.source, r.target])), [relationships]);
   const byId = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
-
-  // Automatic layout: positions come from ELK, then the view fits the result.
-  useEffect(() => {
-    let cancelled = false;
-    elk
-      .layout({
-        id: "root",
-        layoutOptions: GRAPH_LAYOUT,
-        children: concepts.map((c) => ({ id: c.id, width: nodeWidth(c.title), height: NODE_HEIGHT })),
-        edges: relationships.map((r) => ({ id: r.id, sources: [r.source], targets: [r.target] })),
-      })
-      .then((result) => {
-        if (cancelled) return;
-        const positions = new Map((result.children ?? []).map((n) => [n.id, { x: n.x ?? 0, y: n.y ?? 0 }]));
-        setNodes(
-          concepts.map((c) => ({
-            id: c.id,
-            type: "concept",
-            position: positions.get(c.id) ?? { x: 0, y: 0 },
-            data: { title: c.title, connected: connectedIds.has(c.id), active: false },
-          })),
-        );
-        requestAnimationFrame(() => flow.fitView(FIT));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [concepts, relationships, connectedIds, setNodes, flow]);
-
-  // Highlight the selected concept and its connections.
-  useEffect(() => {
-    setNodes((current) => current.map((n) => ({ ...n, data: { ...n.data, active: n.id === selectedId } })));
-    setEdges(
-      relationships.map((r) => {
-        const active = selectedId !== null && (r.source === selectedId || r.target === selectedId);
-        return {
-          id: r.id,
-          source: r.source,
-          target: r.target,
-          type: "straight",
-          label: active ? r.type.toLowerCase() : undefined,
-          labelStyle: { fill: "var(--ink)", fontSize: 12 },
-          labelBgStyle: { fill: "var(--bg)" },
-          labelBgPadding: [8, 3] as [number, number],
-          labelBgBorderRadius: 6,
-          style: { stroke: active ? "var(--accent)" : "var(--line)", strokeWidth: active ? 2 : 1.5 },
-        };
+  const { topics, lines, reach } = useMemo(() => {
+    const places = layoutGraph(concepts, relationships);
+    const connected = new Set(relationships.flatMap((r) => [r.source, r.target]));
+    const topics = concepts.map((c) => ({ ...c, ...places.get(c.id)!, width: nodeWidth(c), height: NODE_HEIGHT, connected: c.isMaster || connected.has(c.id) }));
+    const lines = [
+      ...topics.filter((t) => t.isMaster).map((t) => ({ id: `brain-${t.id}`, ends: [t.id], from: brainSurface(t), to: t, type: "" })),
+      ...relationships.flatMap((r) => {
+        const from = places.get(r.source);
+        const to = places.get(r.target);
+        return from && to && from !== to ? [{ id: r.id, ends: [r.source, r.target], from, to, type: r.type.toLowerCase() }] : [];
       }),
-    );
-  }, [selectedId, relationships, setNodes, setEdges]);
+    ];
+    return { topics, lines, reach: reachOf(topics, BRAIN) };
+  }, [concepts, relationships]);
 
-  // The panel changes the graph's size: refit on desktop, centre on the selected concept on a phone.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const node = selectedId ? flow.getNode(selectedId) : undefined;
-      if (node && window.innerWidth < 768) {
-        flow.setCenter(node.position.x + (node.measured?.width ?? 120) / 2, node.position.y + NODE_HEIGHT / 2, { zoom: 0.9, duration: 300 });
-      } else {
-        flow.fitView({ ...FIT, duration: 300 });
+  // Everything turns with the brain. This runs for every frame, so it changes the page directly.
+  const parts = useRef(new Map<string, HTMLElement>()); // by their `data-part`
+  const pose = useRef<Pose>(REST);
+  const place = useCallback(
+    (next: Pose) => {
+      pose.current = next;
+      for (const topic of topics) {
+        const element = parts.current.get(`topic-${topic.id}`);
+        if (!element) continue;
+        const { x, y, depth, scale } = project(topic, next);
+        const active = topic.id === selectedId;
+        element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
+        element.style.zIndex = String(active ? 99 : topicLayer(depth, reach.across));
+        (element.firstElementChild as HTMLElement).style.opacity = String(active ? 1 : clarity(depth, reach.across));
       }
-    }, 60);
+      for (const line of lines) {
+        const element = parts.current.get(`line-${line.id}`);
+        if (!element) continue;
+        const { x, y, length, angle, depth } = lineBetween(line.from, line.to, next);
+        element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${angle}rad) scaleX(${length / LINE})`;
+        element.style.zIndex = String(lineLayer(depth));
+        element.style.opacity = String(clarity(depth, reach.across));
+        const label = parts.current.get(`label-${line.id}`);
+        if (label) label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      }
+    },
+    [topics, lines, reach, selectedId],
+  );
+  useLayoutEffect(() => {
+    const world = worldRef.current;
+    if (!world) return;
+    parts.current = new Map([...world.querySelectorAll<HTMLElement>("[data-part]")].map((element) => [element.dataset.part!, element]));
+    place(pose.current);
+    world.style.visibility = "visible";
+  }, [place]);
+
+  // Moving around the map.
+  const camera = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
+  const flight = useRef(0);
+  const look = useCallback((next: Camera) => {
+    camera.current = next;
+    if (worldRef.current) worldRef.current.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.zoom})`;
+  }, []);
+  const flyTo = useCallback(
+    (to: Camera) => {
+      cancelAnimationFrame(flight.current);
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return look(to);
+      const from = camera.current;
+      const start = performance.now();
+      const step = (now: number) => {
+        const part = 1 - (1 - Math.min(1, Math.max(0, (now - start) / 500))) ** 4;
+        look({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part, zoom: from.zoom + (to.zoom - from.zoom) * part });
+        if (part < 1) flight.current = requestAnimationFrame(step);
+      };
+      flight.current = requestAnimationFrame(step);
+    },
+    [look],
+  );
+  /** Everything in view with the brain in the middle, without shrinking it until it can't be read. */
+  const fitted = useCallback((): Camera => {
+    const { clientWidth = 0, clientHeight = 0 } = areaRef.current ?? {};
+    return { x: 0, y: 0, zoom: Math.min(1.1, Math.max(0.65, Math.min(clientWidth / (reach.across * 2 + 40), clientHeight / (reach.up * 2 + 40)))) };
+  }, [reach]);
+  useLayoutEffect(() => {
+    look(fitted());
+    return () => cancelAnimationFrame(flight.current);
+  }, [look, fitted]);
+
+  // A chosen topic comes to the front. On a phone, where the details take up half the screen, it also moves to the middle.
+  const chosen = useMemo(() => {
+    const topic = selection && topics.find((t) => t.id === selection.id);
+    return topic ? { topic, angle: facing(topic) } : null;
+  }, [selection, topics]);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!chosen && !opened.current) return;
+    opened.current = true;
+    const timer = setTimeout(() => {
+      const all = fitted();
+      const zoom = Math.max(0.9, all.zoom);
+      flyTo(chosen && window.innerWidth < 768 ? { x: 0, y: -project(chosen.topic, { turn: chosen.angle, tilt: REST_TILT }).y * zoom - (panelRef.current?.offsetHeight ?? 0) / 2, zoom } : all);
+    }, 60); // once the details have changed the map's size
     return () => clearTimeout(timer);
-  }, [selectedId, flow]);
+  }, [chosen, fitted, flyTo]);
 
-  const matches = query.trim()
-    ? concepts.filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6)
-    : [];
+  const zoomBy = useCallback(
+    (by: number, clientX: number, clientY: number) => {
+      const area = areaRef.current?.getBoundingClientRect();
+      if (!area) return;
+      cancelAnimationFrame(flight.current);
+      const { x, y, zoom } = camera.current;
+      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * by));
+      // The point under the pointer stays where it is.
+      const px = clientX - area.left - area.width / 2;
+      const py = clientY - area.top - area.height / 2;
+      look({ x: px - ((px - x) * next) / zoom, y: py - ((py - y) * next) / zoom, zoom: next });
+    },
+    [look],
+  );
+  useEffect(() => {
+    const area = areaRef.current;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      zoomBy(Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : event.ctrlKey ? 0.01 : 0.002)), event.clientX, event.clientY);
+    };
+    area?.addEventListener("wheel", onWheel, { passive: false });
+    return () => area?.removeEventListener("wheel", onWheel);
+  }, [zoomBy]);
 
-  function focus(id: string) {
-    setSelectedId(id);
-    setQuery("");
-    const node = flow.getNode(id);
-    if (node) {
-      setTimeout(() => flow.setCenter(node.position.x + nodeWidth(byId.get(id)?.title ?? "") / 2, node.position.y + NODE_HEIGHT / 2, { zoom: 1.1, duration: 400 }), 400);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const dragged = useRef(false);
+  function press(event: PointerEvent) {
+    if (event.button !== 0) return;
+    if (fingers.current.size === 0) dragged.current = false;
+    fingers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  }
+  function drag(event: PointerEvent<HTMLElement>) {
+    const from = fingers.current.get(event.pointerId);
+    if (!from) return;
+    const to = { x: event.clientX, y: event.clientY };
+    if (!dragged.current) {
+      if (Math.hypot(to.x - from.x, to.y - from.y) < 5) return;
+      dragged.current = true;
+      cancelAnimationFrame(flight.current);
     }
+    event.currentTarget.setPointerCapture(event.pointerId);
+    fingers.current.set(event.pointerId, to);
+    const other = [...fingers.current].find(([id]) => id !== event.pointerId)?.[1];
+    // With two fingers, each moves the map by half.
+    const share = other ? 0.5 : 1;
+    // The brain's middle stays in view, so the map can't get lost.
+    const { clientWidth, clientHeight } = event.currentTarget;
+    const within = (value: number, size: number) => Math.min(size / 2, Math.max(-size / 2, value));
+    look({ ...camera.current, x: within(camera.current.x + (to.x - from.x) * share, clientWidth), y: within(camera.current.y + (to.y - from.y) * share, clientHeight) });
+    if (other) zoomBy(Math.hypot(to.x - other.x, to.y - other.y) / (Math.hypot(from.x - other.x, from.y - other.y) || 1), (to.x + other.x) / 2, (to.y + other.y) / 2);
+  }
+  const lift = (event: PointerEvent) => void fingers.current.delete(event.pointerId);
+  function zoomButton(by: number) {
+    const area = areaRef.current?.getBoundingClientRect();
+    if (area) zoomBy(by, area.left + area.width / 2, area.top + area.height / 2);
   }
 
-  const selected = selectedId ? byId.get(selectedId) : undefined;
+  const lastRandom = useRef<string | null>(null);
+  function openRandom() {
+    lastRandom.current = randomTopic(concepts, lastRandom.current);
+    if (lastRandom.current) setSelection({ id: lastRandom.current });
+  }
+  function choose(id: string) {
+    setSelection({ id });
+    setQuery("");
+  }
+
+  const matches = query.trim()
+    ? concepts.filter((c) => findable(c, query)).slice(0, 6)
+    : [];
+  // The panel keeps its topic while it slides away.
+  const [shownId, setShownId] = useState<string | null>(null);
+  if (selectedId && selectedId !== shownId) setShownId(selectedId);
+  useEffect(() => {
+    if (selectedId) return;
+    const timer = setTimeout(() => setShownId(null), 500);
+    return () => clearTimeout(timer);
+  }, [selectedId]);
+  const selected = shownId ? byId.get(shownId) : undefined;
   const connections = selected
     ? relationships
         .filter((r) => r.source === selected.id || r.target === selected.id)
@@ -142,23 +216,24 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
 
   return (
     <div className="flex h-[calc(100dvh-var(--bottom-nav))] flex-col md:h-dvh">
-      <div className="relative z-10 flex flex-wrap items-center gap-3 py-3 pr-18 pl-4 md:px-6 md:py-4">
-        <h1 className="display mr-3 text-[28px] leading-[34px]">Universe</h1>
+      <div className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-3 md:px-6 md:py-4">
+        <h1 className="display mr-3 text-[28px] leading-[34px]">Brain</h1>
         <div className="relative min-w-52 flex-1 md:max-w-xs">
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             aria-label="Find a concept"
-            placeholder="Find a concept"
+            placeholder="Find a concept or #tag"
             className="field !min-h-11"
           />
           {matches.length > 0 && (
             <ul className="absolute inset-x-0 top-full mt-1 overflow-hidden rounded-[14px] bg-panel shadow-lg">
               {matches.map((c) => (
                 <li key={c.id}>
-                  <button type="button" onClick={() => focus(c.id)} className="flex min-h-11 w-full cursor-pointer items-center px-4 text-left hover:bg-chip">
-                    {c.title}
+                  <button type="button" onClick={() => choose(c.id)} className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 text-left hover:bg-chip">
+                    <span className="flex-1">{c.title}</span>
+                    <span className="truncate text-xs text-muted">{c.tags.map((tag) => `#${tag}`).join(" ")}</span>
                   </button>
                 </li>
               ))}
@@ -170,39 +245,88 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
         </p>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <section aria-label="Knowledge graph" className="min-h-0 flex-1">
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onNodeClick={(_, node) => setSelectedId(node.id)}
-            onPaneClick={() => setSelectedId(null)}
-            nodesConnectable={false}
-            elevateEdgesOnSelect={false}
-            minZoom={0.2}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Controls showInteractive={false} position="bottom-right" className="max-md:!hidden" />
-          </ReactFlow>
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-clip md:flex-row">
+        <section
+          ref={areaRef}
+          aria-label="Knowledge graph"
+          className="relative min-h-0 flex-1 cursor-grab touch-none overflow-clip select-none active:cursor-grabbing"
+          onPointerDown={press}
+          onPointerMove={drag}
+          onPointerUp={lift}
+          onPointerCancel={lift}
+          onClickCapture={(event) => {
+            if (!dragged.current || event.detail === 0) return; // from the keyboard
+            dragged.current = false;
+            event.stopPropagation(); // the end of a drag, not a press
+          }}
+          onClick={(event) => !(event.target as Element).closest("button") && setSelection(null)}
+        >
+          <div ref={worldRef} className="absolute top-1/2 left-1/2 size-0" style={{ visibility: "hidden" }}>
+            <div className="absolute" style={{ left: -BRAIN.width / 2, top: -BRAIN.height / 2, zIndex: BRAIN_LAYER }}>
+              <Brain {...BRAIN} onTap={openRandom} onTurn={place} facing={chosen} />
+            </div>
+            {lines.map((line) => {
+              const active = selectedId !== null && line.ends.includes(selectedId);
+              return <span key={line.id} data-part={`line-${line.id}`} aria-hidden="true" className={`absolute top-0 left-0 ${active ? "h-0.5 bg-accent" : "h-[1.5px] bg-line"}`} style={{ width: LINE }} />;
+            })}
+            {lines
+              .filter((line) => line.type && selectedId !== null && line.ends.includes(selectedId))
+              .map((line) => (
+                <span key={line.id} data-part={`label-${line.id}`} className="pointer-events-none absolute top-0 left-0 rounded-md bg-bg px-2 py-0.5 text-xs whitespace-nowrap" style={{ zIndex: 98 }}>
+                  {line.type}
+                </span>
+              ))}
+            {topics.map((topic) => {
+              const active = topic.id === selectedId;
+              const personal = topic.status === "personal";
+              const look = active ? "bg-fill text-on-fill" : personal ? "bg-personal-tint text-personal" : topic.connected ? "bg-tint text-ink" : "border border-dashed border-line text-muted";
+              return (
+                <button key={topic.id} type="button" data-part={`topic-${topic.id}`} onClick={() => choose(topic.id)} aria-pressed={active} className="absolute top-0 left-0 cursor-pointer rounded-full bg-bg">
+                  <span className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-sm whitespace-nowrap ${active || topic.isMaster ? "font-semibold" : ""} ${look}`}>
+                    {personal && <Feather role="img" aria-label="Personal view:" size={14} className="flex-none" />}
+                    {topic.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="absolute right-4 bottom-4 flex flex-col overflow-hidden rounded-[14px] bg-panel text-accent max-md:hidden">
+            <MapButton label="Zoom in" Icon={Plus} onClick={() => zoomButton(1.25)} />
+            <MapButton label="Zoom out" Icon={Minus} onClick={() => zoomButton(0.8)} />
+            <MapButton label="Fit view" Icon={Maximize} onClick={() => flyTo(fitted())} />
+          </div>
         </section>
 
         {selected && (
-          <aside aria-label="Concept details" className="details flex max-h-[45%] flex-none flex-col gap-4 overflow-y-auto rounded-t-[24px] bg-panel p-5 md:max-h-none md:w-[360px] md:rounded-none md:p-6">
+          <aside ref={panelRef} aria-label="Concept details" inert={!selectedId} data-closing={selectedId ? undefined : ""} className="details flex flex-none flex-col gap-4 overflow-y-auto bg-panel p-5 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:max-h-[66%] max-md:rounded-t-[28px] max-md:shadow-[0_-6px_24px_rgb(0_0_0/0.16)] md:data-closing:hidden md:w-[360px] md:rounded-none md:p-6">
             <div className="flex flex-col gap-2">
-              <h2 className="display text-[32px] leading-[38px]">{selected.title}</h2>
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="display text-[32px] leading-[38px]">{selected.title}</h2>
+                <button type="button" aria-label="Close" onClick={() => setSelection(null)} className="-mt-1 -mr-2 flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-accent hover:bg-raised">
+                  <X aria-hidden="true" size={22} />
+                </button>
+              </div>
               <p className="text-soft">{selected.shortDescription || "Quick capture · no description yet"}</p>
+              <Badges status={selected.status} tags={selected.tags} linked />
             </div>
+            {selected.images.length > 0 && (
+              <div className="-mx-5 flex flex-none gap-2.5 overflow-x-auto px-5 md:-mx-6 md:px-6">
+                {selected.images.map((id, index) => (
+                  <a key={id} href={`/images/${id}`} target="_blank" rel="noreferrer" className={selected.images.length === 1 ? "w-full" : "flex-none"}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- private, so Next.js can't resize it */}
+                    <img src={`/images/${id}`} alt={`${selected.title}, image ${index + 1}`} className={`h-40 rounded-[16px] bg-raised object-cover ${selected.images.length === 1 ? "w-full" : "w-52"}`} />
+                  </a>
+                ))}
+              </div>
+            )}
             <div className="flex flex-col gap-2">
               <h3 className="eyebrow">Connections</h3>
-              {connections.length === 0 && <p className="text-muted">Not connected yet.</p>}
+              {connections.length === 0 && <p className="text-muted">{selected.isMaster ? "No curios yet." : "Not connected yet."}</p>}
               {connections.map((c) => (
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => c.other && focus(c.other.id)}
+                  onClick={() => c.other && choose(c.other.id)}
                   className="flex cursor-pointer flex-col gap-0.5 rounded-[10px] bg-raised p-3 text-left hover:bg-chip"
                 >
                   <span className="text-xs text-muted">{c.outgoing ? `${c.type} →` : `← ${c.type}`}</span>
@@ -226,10 +350,10 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
   );
 }
 
-export function GraphView(props: { concepts: GraphConcept[]; relationships: GraphRelationship[] }) {
+function MapButton({ label, Icon, onClick }: { label: string; Icon: LucideIcon; onClick: () => void }) {
   return (
-    <ReactFlowProvider>
-      <Graph {...props} />
-    </ReactFlowProvider>
+    <button type="button" onClick={onClick} aria-label={label} title={label} className="flex size-11 cursor-pointer items-center justify-center hover:bg-raised">
+      <Icon aria-hidden="true" size={18} />
+    </button>
   );
 }

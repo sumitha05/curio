@@ -2,8 +2,9 @@
 
 import { useRef, useState } from "react";
 import { searchConcepts } from "@/app/actions";
+import { TypeBadge } from "@/components/Badges";
 
-export type ConceptMatch = { id: string; title: string; shortDescription?: string };
+export type ConceptMatch = { id: string; title: string; shortDescription?: string; status?: string };
 
 /** A search box over saved concepts. The chosen concept's id is submitted under `name`. */
 export function ConceptPicker({
@@ -35,7 +36,7 @@ export function ConceptPicker({
       return;
     }
     timer.current = setTimeout(async () => {
-      const found = await searchConcepts(value);
+      const found = await searchConcepts(value, true);
       if (request === latest.current) setMatches(found.filter((m) => m.id !== excludeId));
     }, 200);
   }
@@ -86,7 +87,10 @@ export function ConceptPicker({
                 }}
                 className="flex min-h-11 w-full cursor-pointer flex-col justify-center px-4 py-2 text-left hover:bg-chip"
               >
-                <span className="font-medium">{match.title}</span>
+                <span className="flex items-center gap-2 font-medium">
+                  {match.title}
+                  {match.status && <TypeBadge status={match.status} />}
+                </span>
                 {match.shortDescription && <span className="truncate text-[13px] text-muted">{match.shortDescription}</span>}
               </button>
             </li>

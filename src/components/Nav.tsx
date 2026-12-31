@@ -1,20 +1,25 @@
 "use client";
 
-import { Compass, Library, Lightbulb, Orbit, Plus } from "lucide-react";
+import { Brain, CircleUserRound, Compass, Lightbulb, Plus } from "lucide-react";
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "./Logo";
-import { ThemeToggle } from "./ThemeToggle";
 
 const items = [
-  { href: "/universe", label: "Universe", Icon: Orbit },
-  { href: "/discoveries", label: "Discoveries", Icon: Compass },
-  { href: "/concepts", label: "Concepts", Icon: Lightbulb },
-  { href: "/sources", label: "Sources", Icon: Library },
+  { href: "/universe", label: "Brain", labelWidth: 33, iconSpace: 0, Icon: Brain },
+  { href: "/discoveries", label: "Curios", labelWidth: 41, iconSpace: 0, Icon: Compass },
+  { href: "/concepts", label: "Concepts", labelWidth: 62, iconSpace: 4, Icon: Lightbulb },
+  { href: "/profile", label: "Profile", labelWidth: 40, iconSpace: 0, Icon: CircleUserRound },
 ];
-const WIDE = 2.8; // on phones the active tab is this many times as wide as the others, to fit its label
-const share = (tabs: number) => `${(tabs * 100) / (items.length - 1 + WIDE)}%`;
+// On phones the active tab wraps its icon and label with the same room on each side, whatever the label.
+// The other tabs share what is left. `labelWidth` is the label's width in pixels at the size used there, and
+// `iconSpace` the extra blank space left of a narrow icon, which is taken off so every side looks the same.
+const ICON = 22;
+const LABEL_GAP = 7;
+const SIDE = 16;
+const activeWidth = (index: number) => SIDE * 2 + ICON + LABEL_GAP + items[index].labelWidth - items[index].iconSpace;
+const restWidth = (active: number) => `(100% - ${activeWidth(active)}px) / ${items.length - 1}`;
 
 /** Which tab is lit. It changes as soon as a tab is pressed, without waiting for the page to load. */
 function useTabs() {
@@ -53,7 +58,6 @@ export function Sidebar() {
           </Link>
         ))}
       </div>
-      <ThemeToggle labelled className="mt-auto flex min-h-11 px-4" />
     </nav>
   );
 }
@@ -64,19 +68,21 @@ export function BottomNav() {
     <div className="fixed inset-x-4 bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] z-30 flex items-center gap-2.5 [view-transition-name:tab-bar] md:hidden">
       <nav aria-label="Main" className="h-16 min-w-0 flex-1 rounded-full bg-panel p-1.5 shadow-[0_6px_24px_rgb(0_0_0/0.22)] dark:bg-raised">
         <div className="relative flex h-full items-center">
-          {active >= 0 && <span aria-hidden="true" className="glide absolute inset-y-0 rounded-full bg-fill" style={{ left: share(active), width: share(WIDE) }} />}
-          {items.map(({ label, Icon, href }, index) => {
+          {active >= 0 && <span aria-hidden="true" className="glide absolute inset-y-0 rounded-full bg-fill" style={{ left: `calc(${restWidth(active)} * ${active})`, width: activeWidth(active) }} />}
+          {items.map(({ label, labelWidth, iconSpace, Icon, href }, index) => {
             const on = index === active;
             return (
               <Link
                 key={href}
                 {...link(index)}
                 aria-label={label}
-                style={{ width: active < 0 ? "25%" : share(on ? WIDE : 1) }}
+                style={{ width: active < 0 ? "25%" : on ? activeWidth(index) : `calc(${restWidth(active)})` }}
                 className={`glide relative flex h-full min-w-0 items-center justify-center text-[13px] font-semibold ${on ? "text-on-fill" : "text-accent"}`}
               >
-                <Icon aria-hidden="true" size={22} strokeWidth={1.75} className="flex-none" />
-                <span className={`glide overflow-hidden whitespace-nowrap ${on ? "max-w-24 pl-1.5 opacity-100" : "max-w-0 opacity-0"}`}>{label}</span>
+                <Icon aria-hidden="true" size={ICON} strokeWidth={1.75} className="glide flex-none" style={{ marginLeft: on ? -iconSpace : 0 }} />
+                <span className={`glide overflow-hidden whitespace-nowrap ${on ? "opacity-100" : "opacity-0"}`} style={{ width: on ? LABEL_GAP + labelWidth : 0 }}>
+                  <span style={{ paddingLeft: LABEL_GAP }}>{label}</span>
+                </span>
               </Link>
             );
           })}

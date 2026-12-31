@@ -10,18 +10,16 @@ function toggle() {
   document.cookie = `scheme=${theme}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/** Switches between light and dark. CSS picks the label, so it is right before the page is interactive. */
-export function ThemeToggle({ className = "", labelled }: { className?: string; labelled?: boolean }) {
+/** Switches between light and dark. CSS moves the switch, so it is right before the page is interactive. */
+export function ThemeToggle() {
   return (
-    <button type="button" onClick={toggle} aria-label="Switch between light and dark" className={`cursor-pointer items-center gap-3 text-accent ${className}`}>
-      <Moon aria-hidden="true" size={20} className="dark:hidden" />
-      <Sun aria-hidden="true" size={20} className="not-dark:hidden" />
-      {labelled && (
-        <>
-          <span className="dark:hidden">Dark mode</span>
-          <span className="not-dark:hidden">Light mode</span>
-        </>
-      )}
+    <button type="button" onClick={toggle} aria-label="Switch between light and dark" className="flex min-h-11 w-full cursor-pointer items-center gap-3 text-left">
+      <Moon aria-hidden="true" size={20} className="text-accent not-dark:hidden" />
+      <Sun aria-hidden="true" size={20} className="text-accent dark:hidden" />
+      <span className="flex-1">Dark mode</span>
+      <span aria-hidden="true" className="h-7 w-12 rounded-full bg-chip p-1 transition-colors dark:bg-fill">
+        <span className="block size-5 rounded-full bg-white transition-transform dark:translate-x-5" />
+      </span>
     </button>
   );
 }

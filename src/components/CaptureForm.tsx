@@ -1,16 +1,26 @@
 "use client";
 
+import { Link as LinkIcon, Tag, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { createConcept, searchConcepts } from "@/app/actions";
+import { searchConcepts } from "@/app/actions";
 import { type ConceptMatch, ConceptPicker } from "@/components/ConceptPicker";
-import { TopicKind } from "@/components/TopicKind";
+import { TypeBadge } from "@/components/Badges";
+import { CreateForm } from "@/components/CreateForm";
+import { TagInput } from "@/components/TagInput";
+import { type Kind, TopicKind } from "@/components/TopicKind";
+import { TypeTag } from "@/components/TypeTag";
+import { siteOf, takeLink } from "@/lib/link";
 
-type Match = { id: string; title: string; shortDescription: string; isMaster: boolean };
+type Match = { id: string; title: string; shortDescription: string; isMaster: boolean; status: string };
 
-export function CaptureForm({ exploring }: { exploring?: ConceptMatch | null }) {
+export function CaptureForm({ exploring, knownTags }: { exploring?: ConceptMatch | null; knownTags: string[] }) {
   const [title, setTitle] = useState("");
   const [matches, setMatches] = useState<Match[]>([]);
   const [existing, setExisting] = useState<Match | null>(null);
+  const [note, setNote] = useState("");
+  const [link, setLink] = useState("");
+  const [tagging, setTagging] = useState(false);
+  const [kind, setKind] = useState<Kind>("child");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(0);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -31,9 +41,17 @@ export function CaptureForm({ exploring }: { exploring?: ConceptMatch | null }) 
     }, 200);
   }
 
+  /** A link in the title or the note becomes the topic's source. */
+  function onText(value: string, before: string, set: (value: string) => void) {
+    const found = link ? null : takeLink(value, before);
+    if (found) setLink(found.url);
+    set(found ? found.rest : value);
+  }
+
   function pick(match: Match) {
     latest.current++;
     setExisting(match);
+    if (match.isMaster || kind === "later") setKind("child");
     setMatches([]);
     setTimeout(() => noteRef.current?.focus(), 0);
   }
@@ -45,7 +63,7 @@ export function CaptureForm({ exploring }: { exploring?: ConceptMatch | null }) 
   }
 
   return (
-    <form action={createConcept} aria-label="Quick Capture" className="flex flex-col gap-5">
+    <CreateForm aria-label="Quick Capture" className="flex flex-col gap-4">
       {existing ? (
         <div className="flex flex-col gap-2">
           <span className="font-semibold">Adding to a concept you already have</span>
@@ -60,78 +78,92 @@ export function CaptureForm({ exploring }: { exploring?: ConceptMatch | null }) 
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <label htmlFor="title" className="font-semibold">
-            What did you find?
-          </label>
           <input
             ref={titleRef}
-            id="title"
+            aria-label="What did you find?"
+            placeholder={link ? "What is it about?" : "What did you find?"}
             name="title"
             required
             autoFocus
             autoComplete="off"
             value={title}
-            onChange={(event) => onTitleChange(event.target.value)}
+            onChange={(event) => onText(event.target.value, title, onTitleChange)}
             className="field !min-h-14 text-xl font-medium"
           />
-          {matches.length > 0 ? (
+          {matches.length > 0 && (
             <div className="flex flex-col gap-1">
-              <span className="text-[13px] text-muted">Already in Curio. Pick one to add to it:</span>
+              <span className="text-[13px] text-muted">Already in Curio. Pick one to add to it, or carry on to make a new one:</span>
               <ul className="overflow-hidden rounded-[14px] bg-field">
                 {matches.map((match) => (
                   <li key={match.id}>
                     <button type="button" onClick={() => pick(match)} className="flex min-h-11 w-full cursor-pointer flex-col justify-center px-4 py-2 text-left hover:bg-chip">
-                      <span className="font-medium">{match.title}</span>
+                      <span className="flex items-center gap-2 font-medium">
+                        {match.title}
+                        <TypeBadge status={match.status} />
+                      </span>
                       {match.shortDescription && <span className="truncate text-[13px] text-muted">{match.shortDescription}</span>}
                     </button>
                   </li>
                 ))}
               </ul>
             </div>
-          ) : (
-            <span className="text-[13px] text-muted">Only the term is required. Everything else can wait.</span>
           )}
         </div>
       )}
 
-      {existing?.isMaster ? <p className="text-sm text-muted">This is a Master topic.</p> : <TopicKind />}
+      {!existing && <TypeTag />}
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor="shortDescription" className="label">
-          {existing ? "What's new about it?" : "Short note"} <span className="text-muted">· optional</span>
-        </label>
+      <div className="rounded-[14px] bg-field has-[textarea:focus]:ring-2 has-[textarea:focus]:ring-accent">
         <textarea
           ref={noteRef}
-          id="shortDescription"
           name="shortDescription"
-          rows={existing ? 4 : 2}
-          placeholder={existing ? "Added to this concept's notes" : "What is it, in your own words?"}
-          className="field py-3"
+          aria-label={existing ? "What’s new about it?" : "Note"}
+          rows={3}
+          value={note}
+          onChange={(event) => onText(event.target.value, note, setNote)}
+          placeholder={existing ? "What’s new about it? Add a note or paste a link" : "Add a note or paste a link"}
+          className="block w-full resize-none bg-transparent px-4 py-3 text-sm outline-none placeholder:text-muted"
         />
+        {link && (
+          <div className="flex items-center gap-2 pr-1 pb-1 pl-4 text-sm text-accent">
+            <LinkIcon aria-hidden="true" size={16} className="flex-none" />
+            <span className="min-w-0 flex-1 truncate">{siteOf(link)}</span>
+            <button type="button" aria-label="Remove link" onClick={() => setLink("")} className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-muted hover:text-accent">
+              <X aria-hidden="true" size={18} />
+            </button>
+            <input type="hidden" name="sourceUrl" value={link} />
+          </div>
+        )}
+        {!tagging && (
+          <button type="button" onClick={() => setTagging(true)} className="flex min-h-11 cursor-pointer items-center gap-2 px-4 pb-1 text-sm text-muted hover:text-accent">
+            <Tag aria-hidden="true" size={16} className="text-accent" />
+            Add tags
+          </button>
+        )}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor="fromConcept" className="label">
-          Came up while exploring <span className="text-muted">· optional</span>
-        </label>
-        <ConceptPicker name="fromConceptId" id="fromConcept" placeholder="Search your concepts" excludeId={existing?.id} initial={exploring} />
-      </div>
+      {tagging && <TagInput bare known={knownTags} />}
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor="sourceUrl" className="label">
-          Source link <span className="text-muted">· optional</span>
-        </label>
-        <input id="sourceUrl" name="sourceUrl" type="url" placeholder="Paste a URL" className="field" />
-      </div>
+      {/* What is already being explored can't be left for later. The key matches the toggle to `kind` when the choices change. */}
+      {!existing?.isMaster && <TopicKind key={existing ? "existing" : "new"} compact later={!existing} kind={kind} onChange={setKind} />}
+      {/* A new Master topic starts an exploration, so it didn't come up during one. */}
+      {kind !== "master" && (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="fromConcept" className="label">
+            Came up while exploring
+          </label>
+          <ConceptPicker name="fromConceptId" id="fromConcept" placeholder="Search your topics or #tags" excludeId={existing?.id} initial={exploring} />
+        </div>
+      )}
 
-      <div className="flex flex-wrap gap-3 pt-1">
-        <button type="submit" className="btn btn-primary min-h-12 flex-[2_1_200px] text-[15px]">
-          {existing ? "Add to concept" : "Save concept"}
+      <div className="flex gap-3 pt-1">
+        <button type="submit" className="btn btn-primary min-h-12 flex-1 text-[15px]">
+          Save
         </button>
-        <button type="submit" name="then" value="another" className="btn btn-secondary min-h-12 flex-[1_1_160px] text-[15px]">
+        <button type="submit" name="then" value="another" className="btn btn-secondary min-h-12 flex-[1.4] !px-3 text-[15px] whitespace-nowrap">
           Save and add another
         </button>
       </div>
-    </form>
+    </CreateForm>
   );
 }

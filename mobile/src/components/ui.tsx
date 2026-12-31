@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, type StyleProp, Text, TextInput, View, ty
 import { messageFor } from "@/lib/api";
 import { makeStyles, font, useColor, useTheme } from "@/lib/theme";
 
-type Tone = "ink" | "soft" | "muted" | "accent" | "onFill" | "onFillSoft";
+type Tone = "ink" | "soft" | "muted" | "accent" | "onFill" | "onFillSoft" | "personal" | "verifiedTint" | "proposedTint" | "personalTint";
 
 export function Txt({ bold, size = 15, tone = "ink", style, ...props }: ComponentProps<typeof Text> & { bold?: boolean; size?: number; tone?: Tone }) {
   const color = useColor();

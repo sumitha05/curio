@@ -2,86 +2,71 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { Alert, Pressable, View } from "react-native";
-import { Choice, TopicKind } from "@/components/Choice";
+import { TopicKind } from "@/components/Choice";
 import { ConceptPicker } from "@/components/ConceptPicker";
-import { Photos } from "@/components/Photos";
 import { StackScreen } from "@/components/Screen";
+import { TagField } from "@/components/Tags";
+import { TypeTag } from "@/components/TypeTag";
+import { Timeline } from "@/components/Timeline";
 import { Button, Empty, Eyebrow, Field, Label, Loading, Notice, Txt } from "@/components/ui";
-import { api, type ConceptDetail, type ConceptEdit, type ConceptStatus, type Connection, imageSource, messageFor, useApi } from "@/lib/api";
-import { type Photo, uploadPhoto } from "@/lib/photos";
-import { useCard, useColor } from "@/lib/theme";
-
-const STATUSES: { value: ConceptStatus; label: string }[] = [
-  { value: "unverified", label: "Unverified" },
-  { value: "verified", label: "Verified" },
-  { value: "proposed", label: "Proposed" },
-  { value: "personal", label: "Personal view" },
-];
+import { api, type ConceptDetail, type ConceptEdit, type Connection, messageFor, useApi } from "@/lib/api";
+import { useAskBeforeClosing } from "@/lib/ask-before-closing";
+import { type SaveState, useAutoSave } from "@/lib/use-auto-save";
+import { useAction } from "@/lib/use-action";
+import { useRevision } from "@/lib/revision";
+import { font, useCard, useColor } from "@/lib/theme";
 
 // The same suggestions as the website.
 const RELATIONSHIPS = ["Causes", "Influences", "Is an example of", "Is a part of", "Historically related to", "Similar to", "Contrasts with", "Led me to discover"];
-
-/** Runs one request at a time and keeps what went wrong. */
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-      return true;
-    } catch (e) {
-      setError(messageFor(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { busy, error, run };
-}
 
 export default function Concept() {
   const card = useCard();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { data, error, reload } = useApi<ConceptDetail>(`/concepts/${id}`);
+  const { refresh: refreshRevision } = useRevision();
+  const [change, setChange] = useState<Partial<ConceptEdit>>({}); // what was changed here, on top of what was loaded
+  const { state: saving, queue, flush } = useAutoSave<Partial<ConceptEdit>>(async (next) => {
+    await api(`/concepts/${id}`, "PATCH", next);
+    if ("isMaster" in next || "title" in next) refreshRevision(); // reminders are about Master topics, by name
+  });
+  const [lastTitle, setLastTitle] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
   const remove = useAction();
-  const photos = useAction();
+  const start = useAction();
+  const allowClose = useAskBeforeClosing(saving === "failed" && !gone, "Close without saving?", "Your last changes couldn’t be saved.");
+  const saved = data?.concept;
 
-  if (!data) {
+  if (!data || !saved) {
     return (
       <StackScreen title="Concept">
         <Loading error={error} retry={reload} />
       </StackScreen>
     );
   }
-  const { concept, connections, images = [], sources, usedTypes } = data; // an older site doesn't send images
-
-  const addPhotos = (added: Photo[]) =>
-    photos.run(async () => {
-      try {
-        for (const photo of added) await uploadPhoto(id, photo);
-      } finally {
-        await reload(); // show the ones that made it
-      }
-    });
-
-  function confirmRemovePhoto(imageId: string) {
-    Alert.alert("Remove this image?", undefined, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => photos.run(() => api(`/images/${imageId}`, "DELETE").then(reload)) },
-    ]);
+  const { connections, timeline, sources, usedTypes } = data;
+  const { title, shortDescription, tags, status, isMaster } = { ...saved, ...change };
+  /** Shows a change, and saves it a moment later. */
+  function set(next: Partial<ConceptEdit>) {
+    setChange((old) => ({ ...old, ...next }));
+    if (next.title !== undefined) {
+      if (!next.title.trim()) return; // a topic keeps its last name until it has a new one
+      setLastTitle(next.title);
+    }
+    queue(next);
   }
 
   function confirmDelete() {
-    Alert.alert(`Delete “${concept.title}”?`, "Its connections are deleted too. This can’t be undone.", [
+    Alert.alert(`Delete “${saved?.title}”?`, "Its notes, images and connections are deleted too. This can’t be undone.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
         style: "destructive",
         onPress: async () => {
           if (await remove.run(() => api(`/concepts/${id}`, "DELETE"))) {
+            refreshRevision();
+            setGone(true);
+            allowClose();
             if (router.canGoBack()) router.back();
             else router.replace("/concepts");
           }
@@ -91,16 +76,30 @@ export default function Concept() {
   }
 
   return (
-    <StackScreen title={concept.title}>
+    <StackScreen title="" action={<SaveStatus state={saving} retry={flush} />}>
       {error ? <Notice alert>{messageFor(error)}</Notice> : null}
-      {/* The key restarts the form only when the saved concept itself changes, so edits in progress are kept. */}
-      <ConceptForm key={JSON.stringify(concept)} id={id} saved={concept} onSaved={reload} />
-
+      {!saved.exploreLater && <TopicKind isMaster={isMaster} onChange={(value) => set({ isMaster: value })} />}
       <View style={{ gap: 10 }}>
-        <Eyebrow>Images</Eyebrow>
-        {photos.error && <Notice alert>{photos.error}</Notice>}
-        {photos.busy && <Txt tone="muted">Working…</Txt>}
-        <Photos items={images.map((image) => ({ key: image.id, source: imageSource(image.id) }))} busy={photos.busy} onAdd={addPhotos} onRemove={confirmRemovePhoto} />
+        <TypeTag value={status} onChange={(value) => set({ status: value })} />
+        <Field multiline submitBehavior="blurAndSubmit" accessibilityLabel="Title" placeholder="Title" value={title} onChangeText={(value) => set({ title: value.replace(/\n/g, " ") })} onBlur={() => !title.trim() && setChange((old) => ({ ...old, title: lastTitle ?? saved.title }))} style={{ minHeight: 0, borderWidth: 0, backgroundColor: "transparent", paddingHorizontal: 0, paddingVertical: 0, fontFamily: font.display, fontSize: 38, lineHeight: 44, letterSpacing: 0.8 }} />
+        <Field multiline accessibilityLabel="Short note" placeholder="What is it, in your own words?" value={shortDescription} onChangeText={(value) => set({ shortDescription: value })} />
+        <TagField bare tags={tags} onChange={(value) => set({ tags: value })} />
+      </View>
+      {saved.exploreLater && (
+        <View style={{ ...card, gap: 12, padding: 18 }}>
+          <Txt tone="soft">This is one of your Rabbit Holes. Starting it makes it a Master topic.</Txt>
+          {start.error && <Notice alert>{start.error}</Notice>}
+          <Button look="primary" title="Start exploring" busy={start.busy} onPress={() => start.run(() => api(`/concepts/${id}/start`, "POST", {}).then(async () => {
+            await reload();
+            setChange((old) => ({ ...old, isMaster: true }));
+            refreshRevision();
+          }))} />
+        </View>
+      )}
+
+      <View style={{ gap: 12 }}>
+        <Eyebrow>Notes</Eyebrow>
+        <Timeline conceptId={id} title={saved.title} entries={timeline} />
       </View>
 
       <View style={{ gap: 10 }}>
@@ -109,7 +108,7 @@ export default function Concept() {
         {connections.map((connection) => (
           <ConnectionCard key={connection.id} connection={connection} onChanged={reload} />
         ))}
-        <NewConnection id={id} title={concept.title} types={[...new Set([...RELATIONSHIPS, ...usedTypes])]} onAdded={reload} />
+        <NewConnection id={id} title={saved.title} types={[...new Set([...RELATIONSHIPS, ...usedTypes])]} onAdded={reload} />
       </View>
 
       <View style={{ gap: 10 }}>
@@ -128,50 +127,13 @@ export default function Concept() {
   );
 }
 
-function ConceptForm({ id, saved, onSaved }: { id: string; saved: ConceptEdit; onSaved: () => Promise<void> }) {
-  const [draft, setDraft] = useState<ConceptEdit>({
-    title: saved.title,
-    shortDescription: saved.shortDescription,
-    detailedNotes: saved.detailedNotes,
-    status: saved.status,
-    isMaster: saved.isMaster,
-  });
-  const { busy, error, run } = useAction();
-  const set = (change: Partial<ConceptEdit>) => setDraft((old) => ({ ...old, ...change }));
-  const changed = (Object.keys(draft) as (keyof ConceptEdit)[]).some((key) => draft[key] !== saved[key]);
-
+/** Changes save by themselves. This only says how that is going. */
+function SaveStatus({ state, retry }: { state: SaveState; retry: () => void }) {
+  if (state === "failed") return <Button look="quiet" title="Not saved. Try again" onPress={retry} style={{ marginRight: 12 }} />;
   return (
-    <View style={{ gap: 18 }}>
-      <View style={{ gap: 8 }}>
-        <Label>Title</Label>
-        <Field large accessibilityLabel="Title" value={draft.title} onChangeText={(title) => set({ title })} />
-      </View>
-      <View style={{ gap: 8 }}>
-        <Label optional>Short note</Label>
-        <Field multiline accessibilityLabel="Short note" placeholder="What is it, in your own words?" value={draft.shortDescription} onChangeText={(shortDescription) => set({ shortDescription })} />
-      </View>
-      <View style={{ gap: 8 }}>
-        <Label optional>Detailed notes</Label>
-        <Field multiline accessibilityLabel="Detailed notes" value={draft.detailedNotes} onChangeText={(detailedNotes) => set({ detailedNotes })} style={{ minHeight: 130 }} />
-      </View>
-      <View style={{ gap: 18 }}>
-        <TopicKind isMaster={draft.isMaster} onChange={(isMaster) => set({ isMaster })} />
-        <Choice label="How sure is this?" options={STATUSES} value={draft.status} onChange={(status) => set({ status })} />
-      </View>
-      {error && <Notice alert>{error}</Notice>}
-      <Button
-        look={changed ? "primary" : "secondary"}
-        title={changed ? "Save changes" : "Saved"}
-        disabled={!changed}
-        busy={busy}
-        onPress={() =>
-          run(async () => {
-            await api(`/concepts/${id}`, "PATCH", draft);
-            await onSaved();
-          })
-        }
-      />
-    </View>
+    <Txt size={13} tone="muted" accessibilityLiveRegion="polite" style={{ marginRight: 14 }}>
+      {state === "saving" ? "Saving…" : state === "saved" ? "Saved" : ""}
+    </Txt>
   );
 }
 

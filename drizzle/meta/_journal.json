@@ -22,6 +22,27 @@
       "when": 1798698956522,
       "tag": "0002_concept_images",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798738000361,
+      "tag": "0003_revision",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798740031454,
+      "tag": "0004_rabbit_holes",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798740977597,
+      "tag": "0005_timeline_and_tags",
+      "breakpoints": true
     }
   ]
 }

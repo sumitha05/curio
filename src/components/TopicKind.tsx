@@ -1,25 +1,15 @@
-const KINDS = [
+import { Segments } from "@/components/Segments";
+
+export type Kind = "master" | "child" | "later";
+
+const KINDS: { value: Kind; label: string; hint: string }[] = [
   { value: "master", label: "Master topic", hint: "Where an exploration starts" },
   { value: "child", label: "Child topic", hint: "Found along the way" },
+  { value: "later", label: "Explore later", hint: "Goes to your Rabbit Holes" },
 ];
 
-/** The Master / Child toggle. Child is the default. Submitted under `kind`. */
-export function TopicKind({ isMaster = false }: { isMaster?: boolean }) {
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="label mb-2">Topic type</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-[18px] bg-field p-1">
-        {KINDS.map((kind) => (
-          <label
-            key={kind.value}
-            className="flex min-h-14 cursor-pointer flex-col items-center justify-center rounded-[14px] px-2 py-2 text-center text-muted hover:text-ink has-checked:bg-fill has-checked:text-on-fill has-focus-visible:ring-2 has-focus-visible:ring-accent has-focus-visible:ring-offset-2"
-          >
-            <input type="radio" name="kind" value={kind.value} defaultChecked={(kind.value === "master") === isMaster} className="sr-only" />
-            <span className="text-sm font-semibold">{kind.label}</span>
-            <span className="text-xs">{kind.hint}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
+/** The Master / Child toggle, submitted under `kind`. `compact` leaves out the explanations, and `later` adds saving to the Rabbit Holes. */
+export function TopicKind({ kind = "child", compact, later, onChange }: { kind?: Kind; compact?: boolean; later?: boolean; onChange?: (kind: Kind) => void }) {
+  const options = KINDS.filter(({ value }) => later || value !== "later").map((option) => (compact ? { value: option.value, label: option.label } : option));
+  return <Segments name="kind" label="Topic type" bare={compact} options={options} initial={kind} onChange={onChange} />;
 }

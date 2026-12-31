@@ -1,0 +1,1 @@
+ALTER TABLE "concepts" ADD COLUMN "explore_later" boolean DEFAULT false NOT NULL;

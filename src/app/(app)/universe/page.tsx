@@ -11,9 +11,9 @@ export default async function UniversePage() {
     return (
       <PageTransition>
         <div className="flex flex-col gap-6 p-6 md:p-8">
-          <h1 className="display text-[35px] leading-[43px]">Universe</h1>
+          <h1 className="display text-[35px] leading-[43px]">Brain</h1>
           <p className="max-w-xl empty">
-            Your universe is empty. <Link href="/capture" className="text-accent underline">Capture the first thing you find</Link> and it appears here.
+            Your brain is empty. <Link href="/capture" className="text-accent underline">Capture the first thing you find</Link> and it appears here.
           </p>
         </div>
       </PageTransition>

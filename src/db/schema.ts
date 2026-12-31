@@ -21,23 +21,46 @@ export const concepts = pgTable("concepts", {
   userId: userId(),
   title: text("title").notNull(),
   shortDescription: text("short_description").notNull().default(""),
+  tags: text("tags").array().notNull().default(sql`'{}'`),
+  // No longer used: these became the first entries in `notes`.
   detailedNotes: text("detailed_notes").notNull().default(""),
   status: text("status").$type<ConceptStatus>().notNull().default("unverified"),
   // A Master topic is where an exploration starts. Everything else is a Child topic.
   isMaster: boolean("is_master").notNull().default(false),
+  // A Rabbit Hole: saved to explore later. It stays out of every other list until it is started.
+  exploreLater: boolean("explore_later").notNull().default(false),
+  // Revision of Master topics (see lib/revision.ts): when it was last done, and how many times in a row it was remembered.
+  revisedAt: timestamp("revised_at", { withTimezone: true }),
+  revisions: integer("revisions").notNull().default(0),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
-// Photos added to a concept, always JPEG. They live in their own table so lists never load them.
+// A concept's timeline: what was written about it, and when. The body is a small kind of HTML (see lib/rich-text.ts),
+// and is empty for an entry with only photos.
+export const notes = pgTable(
+  "notes",
+  {
+    id: id(),
+    userId: userId(),
+    conceptId: uuid("concept_id").notNull().references(() => concepts.id, { onDelete: "cascade" }),
+    body: text("body").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("notes_concept").on(t.conceptId)],
+);
+
+// Photos in a concept's timeline, always JPEG. They live in their own table so lists never load them.
 export const conceptImages = pgTable(
   "concept_images",
   {
     id: id(),
     userId: userId(),
     conceptId: uuid("concept_id").notNull().references(() => concepts.id, { onDelete: "cascade" }),
+    noteId: uuid("note_id").references(() => notes.id, { onDelete: "cascade" }), // the entry it belongs to: set for every photo
     data: bytea("data").notNull(),
     createdAt: createdAt(),
   },

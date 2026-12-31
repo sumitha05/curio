@@ -2,20 +2,23 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
-import { addImage, captureConcept, connect, editConcept, editConnection, isId, removeConcept, removeConnection, removeImage, searchTitles } from "@/lib/concepts";
+import { addImage, addNote, captureConcept, type ConceptEdit, connect, editConcept, editConnection, editNote, isId, removeConcept, removeConnection, removeImage, removeNote, searchTitles, startExploring } from "@/lib/concepts";
+import { recordRevision } from "@/lib/revision";
 import { requireUserId } from "@/lib/user";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
+const tags = (form: FormData) => text(form, "tags").split(",").filter(Boolean);
 const isMaster = (form: FormData) => text(form, "kind") === "master";
 
 function refresh() {
   for (const path of ["/concepts", "/discoveries", "/universe"]) revalidatePath(path);
 }
 
-export async function searchConcepts(query: string) {
-  return searchTitles(await requireUserId(), query);
+export async function searchConcepts(query: string, byTag = false) {
+  return searchTitles(await requireUserId(), query, byTag === true);
 }
 
+/** Saves a new topic and moves on, or returns why it could not: no title, or one of the same name to ask about. */
 export async function createConcept(form: FormData) {
   const userId = await requireUserId();
   const saved = await captureConcept(userId, {
@@ -25,10 +28,15 @@ export async function createConcept(form: FormData) {
     detailedNotes: text(form, "detailedNotes"),
     status: text(form, "status"),
     isMaster: isMaster(form),
+    exploreLater: text(form, "kind") === "later",
+    tags: tags(form),
     sourceUrl: text(form, "sourceUrl"),
     fromConceptId: text(form, "fromConceptId"),
+    // Choosing a type says this is a view of its own.
+    sameName: text(form, "sameName") === "new" || !["", "unverified"].includes(text(form, "status")) ? "new" : "ask",
   });
-  if (!saved) redirect("/capture?error=title");
+  if (!saved) return { error: "title" };
+  if (saved.duplicate) return { duplicate: saved.duplicate };
 
   refresh();
   const flag = saved.existed ? "added" : "saved";
@@ -36,22 +44,34 @@ export async function createConcept(form: FormData) {
     const from = saved.nextFromId ? `&from=${saved.nextFromId}` : "";
     redirect(`/capture?${flag}=${encodeURIComponent(saved.title)}&n=${Date.now()}${from}`, RedirectType.replace);
   }
+  if (saved.exploreLater) redirect("/discoveries#rabbit-holes", RedirectType.replace);
   redirect(`/concepts/${saved.id}?${flag}=1`, RedirectType.replace);
 }
 
-export async function updateConcept(id: string, form: FormData) {
-  const userId = await requireUserId();
-  const title = text(form, "title");
-  if (!title) redirect(`/concepts/${id}?error=title`);
-  await editConcept(userId, id, {
-    title,
-    shortDescription: text(form, "shortDescription"),
-    detailedNotes: text(form, "detailedNotes"),
-    status: text(form, "status"),
-    isMaster: isMaster(form),
+/** Saves what changed on a topic's page. False when the topic is gone. */
+export async function saveConcept(id: string, { title, shortDescription, status, isMaster, tags }: Partial<ConceptEdit>) {
+  const saved = await editConcept(await requireUserId(), id, {
+    title: title === undefined ? undefined : String(title).trim() || undefined,
+    shortDescription: shortDescription === undefined ? undefined : String(shortDescription),
+    status: status === undefined ? undefined : String(status),
+    isMaster: isMaster === undefined ? undefined : isMaster === true,
+    tags: Array.isArray(tags) ? tags.map(String) : undefined,
   });
   refresh();
-  redirect(`/concepts/${id}?saved=1`);
+  return saved;
+}
+
+/** Turns a Rabbit Hole into a Master topic. The page it was pressed on shows the change. */
+export async function startConcept(id: string) {
+  await startExploring(await requireUserId(), id);
+  refresh();
+  revalidatePath(`/concepts/${id}`);
+}
+
+export async function reviseConcept(id: string, form: FormData) {
+  const done = await recordRevision(await requireUserId(), id, text(form, "remembered") === "yes");
+  refresh();
+  redirect(done ? `/discoveries?revised=${encodeURIComponent(done.title)}&days=${done.days}` : "/discoveries");
 }
 
 export async function deleteConcept(id: string) {
@@ -88,8 +108,21 @@ export async function deleteRelationship(id: string, conceptId: string) {
   redirect(`/concepts/${conceptId}?saved=1#connections`);
 }
 
-export async function uploadImage(conceptId: string, base64: string) {
-  const result = await addImage(await requireUserId(), conceptId, String(base64));
+/** Adds a note to a topic's timeline, or changes one. Returns its id, or null when it is gone. */
+export async function saveNote(conceptId: string, id: string | null, html: string) {
+  const userId = await requireUserId();
+  const saved = id ? (await editNote(userId, id, String(html))) && id : (await addNote(userId, conceptId, String(html)))?.id;
+  revalidatePath(`/concepts/${conceptId}`);
+  return saved || null;
+}
+
+export async function deleteNote(id: string, conceptId: string) {
+  await removeNote(await requireUserId(), id);
+  revalidatePath(`/concepts/${conceptId}`);
+}
+
+export async function uploadImage(conceptId: string, base64: string, noteId: string) {
+  const result = await addImage(await requireUserId(), conceptId, String(base64), String(noteId));
   revalidatePath(`/concepts/${conceptId}`);
   return "error" in result ? result.error : null;
 }

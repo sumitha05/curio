@@ -1,18 +1,19 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, View, StyleSheet } from "react-native";
-import { api, type ConceptMatch } from "@/lib/api";
+import { api, type ConceptSummary } from "@/lib/api";
 import { makeStyles, useColor } from "@/lib/theme";
+import { TypeBadge } from "./Badges";
 import { Field, Txt } from "./ui";
 
-/** Saved concepts whose title contains the query, a moment after typing stops. */
-export function useMatches(query: string, excludeId?: string) {
-  const [result, setResult] = useState<{ q: string; matches: ConceptMatch[] } | null>(null);
+/** Saved concepts whose title contains the query, a moment after typing stops. `byTag` looks at tags too. */
+export function useMatches(query: string, { excludeId, byTag }: { excludeId?: string; byTag?: boolean } = {}) {
+  const [result, setResult] = useState<{ q: string; matches: ConceptSummary[] } | null>(null);
   const q = query.trim();
   useEffect(() => {
     if (q.length < 2) return;
     let live = true;
     const timer = setTimeout(() => {
-      api<ConceptMatch[]>(`/search?q=${encodeURIComponent(q)}`)
+      api<ConceptSummary[]>(`/search?q=${encodeURIComponent(q)}${byTag ? "&tags=1" : ""}`)
         .then((matches) => live && setResult({ q, matches }))
         .catch(() => {}); // suggestions are only a help: saving still works without them
     }, 200);
@@ -20,19 +21,22 @@ export function useMatches(query: string, excludeId?: string) {
       live = false;
       clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, byTag]);
   if (q.length < 2 || !result) return null;
   return result.matches.filter((m) => m.id !== excludeId);
 }
 
-export function MatchList({ matches, onPick }: { matches: ConceptMatch[]; onPick: (match: ConceptMatch) => void }) {
+export function MatchList({ matches, onPick }: { matches: ConceptSummary[]; onPick: (match: ConceptSummary) => void }) {
   const color = useColor();
   const styles = useStyles();
   return (
     <View style={styles.list}>
       {matches.map((match) => (
         <Pressable key={match.id} accessibilityRole="button" onPress={() => onPick(match)} style={({ pressed }) => [styles.match, pressed && { backgroundColor: color.chip }]}>
-          <Txt bold>{match.title}</Txt>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Txt bold style={{ flexShrink: 1 }}>{match.title}</Txt>
+            <TypeBadge status={match.status} />
+          </View>
           {match.shortDescription !== "" && (
             <Txt size={13} tone="muted" numberOfLines={1}>
               {match.shortDescription}
@@ -62,7 +66,7 @@ type Value = { id: string; title: string } | null;
 
 export function ConceptPicker({ value, onChange, excludeId, label }: { value: Value; onChange: (value: Value) => void; excludeId?: string; label: string }) {
   const [query, setQuery] = useState("");
-  const matches = useMatches(query, excludeId);
+  const matches = useMatches(query, { excludeId, byTag: true });
   if (value) {
     return (
       <Picked
@@ -76,7 +80,7 @@ export function ConceptPicker({ value, onChange, excludeId, label }: { value: Va
   }
   return (
     <View style={{ gap: 6 }}>
-      <Field accessibilityLabel={label} value={query} onChangeText={setQuery} placeholder="Search your concepts" autoCorrect={false} />
+      <Field accessibilityLabel={label} value={query} onChangeText={setQuery} placeholder="Search your topics or #tags" autoCorrect={false} />
       {matches?.length === 0 && (
         <Txt size={13} tone="muted">
           No saved concept matches.

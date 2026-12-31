@@ -27,7 +27,7 @@ function Dialog({ label, children }: Props) {
   }, []);
 
   function close() {
-    const typed = [...(ref.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=radio], [type=hidden]), textarea") ?? [])].some((field) => field.value.trim());
+    const typed = [...(ref.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=radio], [type=hidden]), input[name=sourceUrl], textarea") ?? [])].some((field) => field.value.trim());
     if (typed && !confirm("Close without saving?")) return moveTo(0);
     // Slide away first, then go back.
     const dialog = ref.current;
