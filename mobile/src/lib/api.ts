@@ -1,0 +1,108 @@
+import { useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+
+export const SITE = process.env.EXPO_PUBLIC_SITE_URL ?? "https://curio-ashen-sigma.vercel.app";
+
+export type ConceptMatch = { id: string; title: string; shortDescription: string; isMaster: boolean };
+export type Discovery = ConceptMatch & { discoveries: Discovery[] };
+export type Connection = { id: string; outgoing: boolean; type: string; explanation: string; otherId: string; otherTitle: string };
+export type ConceptStatus = "unverified" | "verified" | "proposed" | "personal";
+export type ConceptEdit = { title: string; shortDescription: string; detailedNotes: string; status: ConceptStatus; isMaster: boolean };
+export type ConceptDetail = {
+  concept: ConceptEdit & { id: string };
+  connections: Connection[];
+  sources: { id: string; title: string; url: string | null }[];
+  usedTypes: string[];
+};
+export type Saved = { id: string; title: string; existed: boolean; nextFromId: string | null };
+export type GraphNode = { id: string; title: string; shortDescription: string; x: number; y: number; width: number; height: number };
+export type Graph = {
+  width: number;
+  height: number;
+  concepts: GraphNode[];
+  relationships: { id: string; source: string; target: string; type: string; explanation: string }[];
+};
+
+export class ApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+  ) {
+    super(code);
+  }
+}
+
+const MESSAGES: Record<string, string> = {
+  offline: "Can’t reach Curio. Check your internet connection and try again.",
+  title: "Add a title first.",
+  missing: "Pick a concept and a relationship.",
+  self: "A concept can’t be connected to itself.",
+  duplicate: "That connection already exists.",
+  "not-found": "This concept no longer exists.",
+};
+export const messageFor = (error: unknown) =>
+  (error instanceof ApiError && MESSAGES[error.code]) || "Something went wrong. Please try again.";
+
+// The session provider keeps these up to date.
+let token: string | null = null;
+let onSignedOut = () => {};
+export function setApiSession(next: string | null, signedOut: () => void) {
+  token = next;
+  onSignedOut = signedOut;
+}
+
+export async function api<T>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE" = "GET", body?: object): Promise<T> {
+  const usedToken = token;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 20_000);
+  let response: Response;
+  try {
+    response = await fetch(`${SITE}/api/v1${path}`, {
+      method,
+      signal: abort.signal,
+      headers: {
+        ...(usedToken ? { Authorization: `Bearer ${usedToken}` } : {}),
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError("offline", 0);
+  } finally {
+    clearTimeout(timer);
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 401 && usedToken && usedToken === token) onSignedOut();
+    throw new ApiError(data?.error ?? "unknown", response.status);
+  }
+  return data as T;
+}
+
+/** Loads a path, and again each time the screen comes back into view. */
+export function useApi<T>(path: string) {
+  const [state, setState] = useState<{ path: string; data?: T; error?: unknown }>({ path });
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const request = ++latest.current;
+    try {
+      const data = await api<T>(path);
+      if (request === latest.current) setState({ path, data });
+    } catch (error) {
+      if (request === latest.current) setState((old) => ({ path, data: old.path === path ? old.data : undefined, error }));
+    }
+  }, [path]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      return () => {
+        latest.current++;
+      };
+    }, [load]),
+  );
+
+  const current = state.path === path;
+  return { data: current ? state.data : undefined, error: current ? state.error : undefined, reload: load };
+}
