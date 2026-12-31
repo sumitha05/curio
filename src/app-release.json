@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "version": "0.5.2",
-  "notes": "A 3D brain to explore, dated notes with images and formatting, tags and topic types, Rabbit Holes for later, revision reminders, and topics that save by themselves.",
-  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.5.2-xUktTKcm9ssGR5B6y05lRQq3rOmXm3.apk",
-  "size": 38563849
+  "versionCode": 9,
+  "version": "0.5.3",
+  "notes": "Fixes Curio closing by itself right after opening.",
+  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.5.3-fyYm800b1aCkghtuSJ4IpSaoBVPjlO.apk",
+  "size": 38580349
 }
