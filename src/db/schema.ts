@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, customType, date, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -28,6 +28,21 @@ export const concepts = pgTable("concepts", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+// Photos added to a concept, always JPEG. They live in their own table so lists never load them.
+export const conceptImages = pgTable(
+  "concept_images",
+  {
+    id: id(),
+    userId: userId(),
+    conceptId: uuid("concept_id").notNull().references(() => concepts.id, { onDelete: "cascade" }),
+    data: bytea("data").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("concept_images_concept").on(t.conceptId)],
+);
 
 export const relationships = pgTable(
   "relationships",

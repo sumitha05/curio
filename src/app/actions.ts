@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { captureConcept, connect, editConcept, editConnection, isId, removeConcept, removeConnection, searchTitles } from "@/lib/concepts";
+import { addImage, captureConcept, connect, editConcept, editConnection, isId, removeConcept, removeConnection, removeImage, searchTitles } from "@/lib/concepts";
 import { requireUserId } from "@/lib/user";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -86,4 +86,15 @@ export async function deleteRelationship(id: string, conceptId: string) {
   await removeConnection(await requireUserId(), id);
   refresh();
   redirect(`/concepts/${conceptId}?saved=1#connections`);
+}
+
+export async function uploadImage(conceptId: string, base64: string) {
+  const result = await addImage(await requireUserId(), conceptId, String(base64));
+  revalidatePath(`/concepts/${conceptId}`);
+  return "error" in result ? result.error : null;
+}
+
+export async function deleteImage(id: string, conceptId: string) {
+  await removeImage(await requireUserId(), id);
+  revalidatePath(`/concepts/${conceptId}`);
 }

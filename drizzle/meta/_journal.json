@@ -15,6 +15,13 @@
       "when": 1798654791935,
       "tag": "0001_master_topics",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798698956522,
+      "tag": "0002_concept_images",
+      "breakpoints": true
     }
   ]
 }

@@ -63,6 +63,6 @@ export async function api(request: Request, handler: (userId: string, body: Body
     body = parsed as Body;
   }
   const response = await handler(userId, body);
-  response.headers.set("Cache-Control", "private, no-store");
+  if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

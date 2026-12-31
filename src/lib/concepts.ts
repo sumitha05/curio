@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { CONCEPT_STATUSES, type ConceptStatus, concepts, conceptSources, relationships, sources } from "@/db/schema";
+import { CONCEPT_STATUSES, type ConceptStatus, conceptImages, concepts, conceptSources, relationships, sources } from "@/db/schema";
 import { LED_TO_DISCOVER } from "@/lib/relationships";
 
 // Everything the website and the mobile API do with concepts. Each function takes the
@@ -167,12 +167,17 @@ export async function getConcept(userId: string, id: string) {
     .where(and(eq(concepts.id, id), eq(concepts.userId, userId)));
   if (!concept) return null;
 
-  const [linkedSources, rows, typeRows] = await Promise.all([
+  const [linkedSources, images, rows, typeRows] = await Promise.all([
     db
       .select({ id: sources.id, title: sources.title, url: sources.url })
       .from(conceptSources)
       .innerJoin(sources, eq(conceptSources.sourceId, sources.id))
       .where(eq(conceptSources.conceptId, id)),
+    db
+      .select({ id: conceptImages.id })
+      .from(conceptImages)
+      .where(and(eq(conceptImages.conceptId, id), eq(conceptImages.userId, userId)))
+      .orderBy(asc(conceptImages.createdAt)),
     db
       .select()
       .from(relationships)
@@ -205,8 +210,61 @@ export async function getConcept(userId: string, id: string) {
       return { id: r.id, outgoing, type: r.relationshipType, explanation: r.explanation, otherId, otherTitle: titles.get(otherId) ?? "" };
     }),
     sources: linkedSources,
+    images,
     usedTypes: typeRows.map((t) => t.type),
   };
+}
+
+export const MAX_IMAGES = 12;
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+
+export type ImageError = "not-found" | "image-invalid" | "image-limit";
+
+/** Adds a base64 JPEG to a concept. The phone and the website both shrink photos before sending them. */
+export async function addImage(userId: string, conceptId: string, base64: string): Promise<{ id: string } | { error: ImageError }> {
+  if (!isId(conceptId)) return { error: "not-found" };
+  const bytes = Buffer.from(base64, "base64");
+  const isJpeg = bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (!isJpeg || bytes.length > MAX_IMAGE_BYTES) return { error: "image-invalid" };
+
+  const db = await getDb();
+  const [concept] = await db
+    .select({ images: sql<number>`(select count(*)::int from ${conceptImages} where ${conceptImages.conceptId} = ${conceptId})` })
+    .from(concepts)
+    .where(and(eq(concepts.id, conceptId), eq(concepts.userId, userId)));
+  if (!concept) return { error: "not-found" };
+  if (concept.images >= MAX_IMAGES) return { error: "image-limit" };
+
+  // Sent as base64 text, which both database drivers handle the same way.
+  const [image] = await db
+    .insert(conceptImages)
+    .values({ userId, conceptId, data: sql`decode(${bytes.toString("base64")}, 'base64')` })
+    .returning({ id: conceptImages.id });
+  return image;
+}
+
+export async function getImage(userId: string, id: string): Promise<Buffer | null> {
+  if (!isId(id)) return null;
+  const db = await getDb();
+  const [image] = await db
+    .select({ base64: sql<string>`encode(${conceptImages.data}, 'base64')` })
+    .from(conceptImages)
+    .where(and(eq(conceptImages.id, id), eq(conceptImages.userId, userId)));
+  return image ? Buffer.from(image.base64, "base64") : null;
+}
+
+export async function removeImage(userId: string, id: string) {
+  if (!isId(id)) return;
+  const db = await getDb();
+  await db.delete(conceptImages).where(and(eq(conceptImages.id, id), eq(conceptImages.userId, userId)));
+}
+
+/** Pictures never change once saved, so the viewer's own device may keep them. */
+export function imageResponse(image: Buffer | null) {
+  if (!image) return new Response(null, { status: 404 });
+  return new Response(new Uint8Array(image), {
+    headers: { "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000, immutable" },
+  });
 }
 
 export type ConnectionError = "missing" | "self" | "duplicate";

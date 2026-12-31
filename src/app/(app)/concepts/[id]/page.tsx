@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { deleteConcept, updateConcept } from "@/app/actions";
 import { ConceptFields } from "@/components/ConceptFields";
 import { Connections } from "@/components/Connections";
+import { ConceptImages } from "@/components/ConceptImages";
 import { DeleteConcept } from "@/components/DeleteConcept";
 import { getConcept, listConcepts } from "@/lib/concepts";
 import { requireUserId } from "@/lib/user";
@@ -13,7 +14,7 @@ export default async function ConceptPage({ params, searchParams }: PageProps<"/
   const { saved, added, error } = await searchParams;
   const [found, all] = await Promise.all([getConcept(userId, id), listConcepts(userId)]);
   if (!found) notFound();
-  const { concept, connections, sources, usedTypes } = found;
+  const { concept, connections, images, sources, usedTypes } = found;
 
   return (
     <div className="flex max-w-2xl flex-col gap-6 p-6 md:p-8">
@@ -33,6 +34,8 @@ export default async function ConceptPage({ params, searchParams }: PageProps<"/
           </button>
         </div>
       </form>
+
+      <ConceptImages conceptId={concept.id} conceptTitle={concept.title} images={images} />
 
       <Connections
         conceptId={concept.id}
