@@ -93,7 +93,7 @@ const useStyles = makeStyles((color) =>
       alignItems: "center",
       borderRadius: TAB_BAR_HEIGHT / 2,
       borderWidth: 1,
-      borderColor: color.accent,
+      borderColor: color.line,
       backgroundColor: color.bg,
       paddingHorizontal: PADDING,
     },
@@ -101,6 +101,6 @@ const useStyles = makeStyles((color) =>
     captureTab: { width: CAPTURE_WIDTH, alignItems: "center" },
     pill: { height: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 },
     active: { borderRadius: 25, paddingHorizontal: 6, backgroundColor: color.fill },
-    capture: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
+    capture: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: color.line, backgroundColor: color.panel },
   }),
 );

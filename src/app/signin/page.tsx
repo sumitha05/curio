@@ -7,11 +7,11 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
   if (await getUserId()) redirect("/concepts");
   const { error } = await searchParams;
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-fill p-7 text-on-fill">
+    <div className="flex min-h-dvh items-center justify-center p-7">
       <div className="flex w-full max-w-sm flex-col gap-6">
-        <Logo className="h-44 self-start" />
-        <h1 className="display text-[76px] leading-[80px] text-on-fill">Curio</h1>
-        <p className="text-lg leading-6 text-on-fill-soft">Make curiosity visible, interconnected and reusable.</p>
+        <Logo className="h-44 self-start text-accent" />
+        <h1 className="display text-[76px] leading-[80px]">Curio</h1>
+        <p className="text-lg leading-6 text-soft">Make curiosity visible, interconnected and reusable.</p>
         {error && (
           <p role="alert" className="notice">
             {error === "AccessDenied"
@@ -29,7 +29,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
                   await signIn(method.id, { redirectTo: "/concepts" });
                 }}
               >
-                <button type="submit" className={`btn w-full ${index === 0 ? "bg-on-fill text-[#2a42aa]" : "border border-on-fill text-on-fill"}`}>
+                <button type="submit" className={`btn w-full ${index === 0 ? "btn-primary" : "btn-outline"}`}>
                   {method.label}
                 </button>
               </form>

@@ -214,9 +214,9 @@ function Details({ graph, selected, onGo, onClose }: { graph: Graph; selected: G
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
     matches: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4 },
-    node: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 10, borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
+    node: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 10, borderWidth: 1, borderColor: color.line, backgroundColor: color.panel },
     loose: { backgroundColor: color.bg, borderStyle: "dashed", borderColor: color.line },
     active: { backgroundColor: color.fill, borderStyle: "solid", borderColor: color.accent },
-    details: { maxHeight: "58%", borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: color.panel, borderWidth: 1, borderBottomWidth: 0, borderColor: color.accent },
+    details: { maxHeight: "58%", borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: color.panel, borderWidth: 1, borderBottomWidth: 0, borderColor: color.line },
   }),
 );

@@ -76,6 +76,6 @@ const useStyles = makeStyles((color) =>
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     photo: { width: 96, height: 96, borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: color.raised },
     remove: { position: "absolute", top: 4, right: 4, width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#000000b3" },
-    add: { flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: color.accent, backgroundColor: color.panel },
+    add: { flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 14, borderWidth: 1, borderStyle: "dashed", borderColor: color.line, backgroundColor: color.panel },
   }),
 );

@@ -70,11 +70,11 @@ export function UpdatePrompt() {
 
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
-    backdrop: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#0c1024b3" },
-    card: { width: "100%", maxWidth: 420, alignSelf: "center", overflow: "hidden", borderRadius: 24, borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
+    backdrop: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#000000b3" },
+    card: { width: "100%", maxWidth: 420, alignSelf: "center", overflow: "hidden", borderRadius: 24, borderWidth: 1, borderColor: color.line, backgroundColor: color.panel },
     header: { flexDirection: "row", alignItems: "center", gap: 16, padding: 20, backgroundColor: color.fill },
     title: { color: color.onFill },
     track: { height: 8, overflow: "hidden", borderRadius: 4, backgroundColor: color.chip },
-    done: { height: 8, borderRadius: 4, backgroundColor: color.fill },
+    done: { height: 8, borderRadius: 4, backgroundColor: color.accent },
   }),
 );

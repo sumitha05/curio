@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, type StyleProp, Text, TextInput, View, ty
 import { messageFor } from "@/lib/api";
 import { makeStyles, font, useColor, useTheme } from "@/lib/theme";
 
-type Tone = "ink" | "soft" | "muted" | "accent" | "fill" | "onFill" | "onFillSoft";
+type Tone = "ink" | "soft" | "muted" | "accent" | "bg" | "onFill" | "onFillSoft";
 
 export function Txt({ bold, size = 15, tone = "ink", style, ...props }: ComponentProps<typeof Text> & { bold?: boolean; size?: number; tone?: Tone }) {
   const color = useColor();
@@ -34,16 +34,13 @@ export function Eyebrow({ children }: { children: string }) {
 
 const useLooks = makeStyles((color) =>
   StyleSheet.create({
-    primary: { backgroundColor: color.fill },
+    primary: { backgroundColor: color.accent },
     secondary: { backgroundColor: color.raised },
     outline: { borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
     quiet: { paddingHorizontal: 0 },
-    // For buttons on a blue background.
-    onFill: { backgroundColor: color.onFill },
-    onFillOutline: { borderWidth: 1, borderColor: color.onFill },
   }),
 );
-const TONES = { primary: "onFill", secondary: "ink", outline: "accent", quiet: "muted", onFill: "fill", onFillOutline: "onFill" } as const;
+const TONES = { primary: "bg", secondary: "ink", outline: "accent", quiet: "muted" } as const;
 
 export function Button({ title, look = "secondary", busy, disabled, onPress, style }: { title: string; look?: keyof typeof TONES; busy?: boolean; disabled?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
   const color = useColor();
@@ -72,7 +69,8 @@ export function Field({ style, large, onFocus, onBlur, ...props }: ComponentProp
   return (
     <TextInput
       placeholderTextColor={color.muted}
-      selectionColor={color.line}
+      cursorColor={color.accent}
+      selectionColor={color.muted}
       keyboardAppearance={scheme}
       {...props}
       onFocus={(event) => {

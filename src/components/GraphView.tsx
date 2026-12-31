@@ -31,7 +31,7 @@ function ConceptPill({ data }: NodeProps<ConceptNode>) {
   const look = data.active
     ? "border border-accent bg-fill font-semibold text-on-fill"
     : data.connected
-      ? "border border-accent bg-panel text-ink"
+      ? "border border-line bg-panel text-ink"
       : "border border-dashed border-line bg-bg text-muted";
   return (
     <div className={`flex h-11 cursor-pointer items-center justify-center rounded-full px-4 text-sm whitespace-nowrap ${look}`}>
@@ -190,7 +190,7 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
         </section>
 
         {selected && (
-          <aside aria-label="Concept details" className="flex max-h-[45%] flex-none flex-col gap-4 overflow-y-auto rounded-t-[24px] border border-b-0 border-accent bg-panel p-5 md:max-h-none md:w-[360px] md:rounded-none md:border-y-0 md:border-r-0 md:p-6">
+          <aside aria-label="Concept details" className="flex max-h-[45%] flex-none flex-col gap-4 overflow-y-auto rounded-t-[24px] border border-b-0 border-line bg-panel p-5 md:max-h-none md:w-[360px] md:rounded-none md:border-y-0 md:border-r-0 md:p-6">
             <div className="flex flex-col gap-2">
               <h2 className="display text-[32px] leading-[38px]">{selected.title}</h2>
               <p className="text-soft">{selected.shortDescription || "Quick capture · no description yet"}</p>

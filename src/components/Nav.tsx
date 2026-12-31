@@ -66,14 +66,14 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-4 bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] z-30 flex h-[68px] items-center rounded-full border border-accent bg-bg px-2 md:hidden"
+      className="fixed inset-x-4 bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] z-30 flex h-[68px] items-center rounded-full border border-line bg-bg px-2 md:hidden"
     >
       {items.slice(0, 2).map(tab)}
       <Link
         href="/capture"
         aria-label="Quick Capture"
         aria-current={path.startsWith("/capture") ? "page" : undefined}
-        className="mx-0.5 flex size-[50px] flex-none items-center justify-center rounded-full border border-accent bg-panel text-accent active:bg-chip"
+        className="mx-0.5 flex size-[50px] flex-none items-center justify-center rounded-full border border-line bg-panel text-accent active:bg-chip"
       >
         <Plus aria-hidden="true" size={26} />
       </Link>

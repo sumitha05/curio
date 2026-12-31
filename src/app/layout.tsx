@@ -9,10 +9,10 @@ export const metadata: Metadata = {
   description: "Make curiosity visible, interconnected and reusable.",
 };
 
-const isDark = async () => (await cookies()).get("theme")?.value === "dark";
+const isDark = async () => (await cookies()).get("scheme")?.value !== "light";
 
 export async function generateViewport(): Promise<Viewport> {
-  return { themeColor: (await isDark()) ? "#0c1024" : "#eae8e4", viewportFit: "cover" };
+  return { themeColor: (await isDark()) ? "#0d1017" : "#f3f4f7", viewportFit: "cover" };
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

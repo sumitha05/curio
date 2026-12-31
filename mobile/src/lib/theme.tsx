@@ -2,49 +2,50 @@ import * as SecureStore from "expo-secure-store";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useState } from "react";
 import { Appearance } from "react-native";
 
-// `accent` is for text, icons and outlines; `fill` is for solid blue areas. The website uses the same colours (globals.css).
+// `accent` is for text, icons, outlines and main buttons; `fill` is for selected and highlighted areas.
+// The website uses the same colours (globals.css).
 const light = {
-  accent: "#2a42aa",
-  fill: "#2a42aa",
-  onFill: "#ffffff",
-  onFillSoft: "#d5dcf3",
-  bg: "#eae8e4",
+  bg: "#f3f4f7",
   panel: "#ffffff",
-  raised: "#e4e8f7",
-  chip: "#d5dcf3",
-  line: "#6f7fc4",
-  ink: "#1c2d7c",
-  soft: "#33469f",
-  muted: "#4f5c97",
+  raised: "#e9ecf1",
+  chip: "#dde1e9",
+  line: "#a3acbb",
+  accent: "#0d1017",
+  fill: "#262e3d",
+  onFill: "#ffffff",
+  onFillSoft: "#c5cbd6",
+  ink: "#141922",
+  soft: "#3a4558",
+  muted: "#566074",
 };
 export type Colors = typeof light;
 const dark: Colors = {
-  accent: "#a9b7ff",
-  fill: "#3550c8",
+  bg: "#0d1017",
+  panel: "#141922",
+  raised: "#1b2230",
+  chip: "#262e3d",
+  line: "#3a4558",
+  accent: "#ffffff",
+  fill: "#262e3d",
   onFill: "#ffffff",
-  onFillSoft: "#dbe2fb",
-  bg: "#0c1024",
-  panel: "#151b3a",
-  raised: "#1e2650",
-  chip: "#2a3468",
-  line: "#5f72c8",
-  ink: "#e9ecfb",
-  soft: "#c6cff5",
-  muted: "#a3add8",
+  onFillSoft: "#c5cbd6",
+  ink: "#e8eaf0",
+  soft: "#c5cbd6",
+  muted: "#a0a9b8",
 };
 
 // Font files are embedded at build time (see app.json).
 export const font = { body: "DMSans_400Regular", bold: "DMSans_600SemiBold", display: "BebasNeue_400Regular" };
 
 type Scheme = "light" | "dark";
-const KEY = "curio-theme";
+const KEY = "curio-scheme";
 const ThemeContext = createContext<{ scheme: Scheme; toggle: () => void } | null>(null);
 
 function savedScheme(): Scheme {
   try {
-    return SecureStore.getItem(KEY) === "dark" ? "dark" : "light";
+    return SecureStore.getItem(KEY) === "light" ? "light" : "dark";
   } catch {
-    return "light";
+    return "dark";
   }
 }
 
@@ -80,5 +81,5 @@ export function makeStyles<T>(create: (color: Colors) => T) {
 /** A card with a thin outline. */
 export function useCard() {
   const color = useColor();
-  return { borderRadius: 18, borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel };
+  return { borderRadius: 18, borderWidth: 1, borderColor: color.line, backgroundColor: color.panel };
 }
