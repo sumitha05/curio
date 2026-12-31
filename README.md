@@ -1,7 +1,7 @@
 # Curio
 
 Personal knowledge graph: capture concepts, connect them, and keep the journey that led to them.
-Next.js (App Router) · Tailwind · Drizzle ORM · Postgres (Neon) · Auth.js (GitHub sign-in).
+Next.js (App Router) · Tailwind · Drizzle ORM · Postgres (Neon) · Auth.js (Google and GitHub sign-in).
 
 ## Run it locally
 
@@ -18,9 +18,10 @@ and a built-in dev user, so nothing else needs setting up.
 Hosted on Vercel, with a Neon Postgres database. Set these in the Vercel project (see `.env.example`):
 
 1. `DATABASE_URL`: added automatically when Neon is connected from Vercel's Storage tab.
-2. `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`: from a GitHub OAuth app whose callback URL is
-   `<your site>/api/auth/callback/github`.
-3. `ALLOWED_EMAILS`: your GitHub email, so only you can sign in. If it is empty, nobody can.
+2. `AUTH_SECRET`, plus the keys for at least one sign-in method:
+   - `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`: a GitHub OAuth app, callback URL `<your site>/api/auth/callback/github`.
+   - `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`: a Google OAuth web client, redirect URI `<your site>/api/auth/callback/google`.
+3. `ALLOWED_EMAILS`: comma-separated emails that may sign in. If it is empty, nobody can.
 
 Each production deploy runs new database migrations before building (`vercel-build` in `package.json`).
 
