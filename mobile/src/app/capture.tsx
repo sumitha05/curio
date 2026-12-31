@@ -1,7 +1,7 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { clearSharedPayloads, getSharedPayloads } from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, type ScrollViewInstance, type TextInputInstance, View } from "react-native";
+import { ActivityIndicator, Alert, type ScrollViewInstance, type TextInputInstance, View } from "react-native";
 import { TopicKind } from "@/components/Choice";
 import { ConceptPicker, MatchList, Picked, useMatches } from "@/components/ConceptPicker";
 import { Photos } from "@/components/Photos";
@@ -49,6 +49,31 @@ function CaptureForm() {
   const set = (change: Partial<Draft>) => setDraft((old) => ({ ...old, ...change }));
   const matches = useMatches(existing ? "" : title);
 
+  // Ask before closing throws away what was filled in, however it is closed: Close, back, or pulling the sheet down.
+  const [done, setDone] = useState(false);
+  const asking = useRef(false);
+  const [unsent, setUnsent] = useState<{ saved: Saved; photos: Photo[] } | null>(null); // saved, but these photos didn't upload
+  const filled = !!(title.trim() || note.trim() || url.trim() || existing || photos.length);
+  const allowClose = usePreventRemove(filled && !done, ({ repeat }) => {
+    if (asking.current) return;
+    asking.current = true;
+    const answer = (close: boolean) => {
+      asking.current = false;
+      if (!close) return;
+      setDone(true);
+      repeat();
+    };
+    Alert.alert(
+      unsent ? "Close without adding the images?" : "Close without saving?",
+      unsent ? `“${unsent.saved.title}” is already saved.` : "What you’ve added here will be lost.",
+      [
+        { text: "Keep editing", style: "cancel", onPress: () => answer(false) },
+        { text: "Close", style: "destructive", onPress: () => answer(true) },
+      ],
+      { cancelable: true, onDismiss: () => answer(false) },
+    );
+  });
+
   // Bring a message into view once it is on screen: focusing the title can leave it hidden above.
   useEffect(() => {
     if (!message) return;
@@ -77,9 +102,6 @@ function CaptureForm() {
     };
   }, [link]);
 
-  // Once a concept is saved, only photos that didn't upload are left to send again.
-  const [unsent, setUnsent] = useState<{ saved: Saved; photos: Photo[] } | null>(null);
-
   async function sendPhotos(saved: Saved, waiting: Photo[], then: "save" | "another") {
     for (let i = 0; i < waiting.length; i++) {
       try {
@@ -96,7 +118,11 @@ function CaptureForm() {
 
   function finish(saved: Saved, then: "save" | "another") {
     setUnsent(null);
-    if (then === "save") return router.replace(`/concept/${saved.id}`);
+    if (then === "save") {
+      setDone(true);
+      allowClose();
+      return router.replace(`/concept/${saved.id}`);
+    }
     const nextFrom = saved.nextFromId === saved.id ? { id: saved.id, title: saved.title } : saved.nextFromId ? from : null;
     setDraft({ title: "", note: "", url: "", isMaster: false, existing: null, from: nextFrom, photos: [] });
     setMessage({ text: `${saved.existed ? "Added to" : "Saved"} “${saved.title}”. What’s next?` });

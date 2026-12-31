@@ -1,3 +1,53 @@
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+index a80aabb..27cc1cb 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/Screen.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+@@ -445,6 +445,9 @@ class Screen(
+ 
+     var nativeBackButtonDismissalEnabled: Boolean = true
+ 
++    // Curio: a sheet that must ask before it closes.
++    var preventNativeDismiss: Boolean = false
++
+     fun startRemovalTransition() {
+         isBeingRemoved = true
+         if (!isRemovalTransitionStarted) {
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
+index 1338618..f24ce1d 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenStackFragment.kt
+@@ -181,7 +181,7 @@ class ScreenStackFragment :
+             val surfaceId = UIManagerHelper.getSurfaceId(reactContext)
+             UIManagerHelper
+                 .getEventDispatcherForReactTag(reactContext, screen.id)
+-                ?.dispatchEvent(ScreenDismissedEvent(surfaceId, screen.id))
++                ?.dispatchEvent(ScreenDismissedEvent(surfaceId, screen.id, cancelled = screen.preventNativeDismiss))
+         }
+     }
+ 
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenViewManager.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenViewManager.kt
+index 81a3119..3f4e10e 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenViewManager.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenViewManager.kt
+@@ -296,7 +296,9 @@ open class ScreenViewManager :
+     override fun setPreventNativeDismiss(
+         view: Screen?,
+         value: Boolean,
+-    ) = Unit
++    ) {
++        view?.preventNativeDismiss = value
++    }
+ 
+     override fun setSwipeDirection(
+         view: Screen?,
+@@ -407,6 +409,7 @@ open class ScreenViewManager :
+     override fun getExportedCustomDirectEventTypeConstants(): MutableMap<String, Any> =
+         mutableMapOf(
+             ScreenDismissedEvent.EVENT_NAME to hashMapOf("registrationName" to "onDismissed"),
++            ScreenDismissedEvent.CANCELLED_EVENT_NAME to hashMapOf("registrationName" to "onNativeDismissCancelled"),
+             ScreenWillAppearEvent.EVENT_NAME to hashMapOf("registrationName" to "onWillAppear"),
+             ScreenAppearEvent.EVENT_NAME to hashMapOf("registrationName" to "onAppear"),
+             ScreenWillDisappearEvent.EVENT_NAME to hashMapOf("registrationName" to "onWillDisappear"),
 diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetAnimationCoordinator.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetAnimationCoordinator.kt
 index f97d7ba..dbc4965 100644
 --- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetAnimationCoordinator.kt
@@ -24,3 +74,61 @@ index f97d7ba..dbc4965 100644
          attachCommonListeners(animatorSet, isEnter = false, screenStackFragment)
  
          return animatorSet
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
+index bc002d9..600e611 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
+@@ -504,13 +504,30 @@ class SheetDelegate(
+             bottomSheet: View,
+             newState: Int,
+         ) {
++            if (newState != BottomSheetBehavior.STATE_SETTLING) isReturning = false
+             this@SheetDelegate.onSheetStateChanged(newState)
++            if (newState == BottomSheetBehavior.STATE_HIDDEN && screen.preventNativeDismiss) returnSheet(bottomSheet)
+         }
+ 
++        // Curio: a sheet that must ask before it closes goes back up as soon as it is let go.
++        private var lastOffset = 0f
++        private var isReturning = false
++
+         override fun onSlide(
+             bottomSheet: View,
+             slideOffset: Float,
+-        ) = Unit
++        ) {
++            val isClosing = slideOffset < lastOffset && sheetBehavior?.state == BottomSheetBehavior.STATE_SETTLING
++            lastOffset = slideOffset
++            if (!isClosing || isReturning || !screen.preventNativeDismiss) return
++            isReturning = true
++            stackFragment.dismissSelf()
++            returnSheet(bottomSheet)
++        }
++
++        private fun returnSheet(bottomSheet: View) {
++            bottomSheet.post { sheetBehavior?.state = BottomSheetBehavior.STATE_EXPANDED }
++        }
+     }
+ 
+     internal data class SheetAnimationContext(
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/events/ScreenDismissedEvent.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/events/ScreenDismissedEvent.kt
+index 22b22c5..0206d4d 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/events/ScreenDismissedEvent.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/events/ScreenDismissedEvent.kt
+@@ -7,8 +7,9 @@ import com.facebook.react.uimanager.events.Event
+ class ScreenDismissedEvent(
+     surfaceId: Int,
+     viewId: Int,
++    private val cancelled: Boolean = false,
+ ) : Event<ScreenDismissedEvent>(surfaceId, viewId) {
+-    override fun getEventName() = EVENT_NAME
++    override fun getEventName() = if (cancelled) CANCELLED_EVENT_NAME else EVENT_NAME
+ 
+     // All events for a given view can be coalesced.
+     override fun getCoalescingKey(): Short = 0
+@@ -20,5 +21,6 @@ class ScreenDismissedEvent(
+ 
+     companion object {
+         const val EVENT_NAME = "topDismissed"
++        const val CANCELLED_EVENT_NAME = "topNativeDismissCancelled"
+     }
+ }
