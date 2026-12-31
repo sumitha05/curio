@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, type StyleProp, Text, TextInput, View, ty
 import { messageFor } from "@/lib/api";
 import { makeStyles, font, useColor, useTheme } from "@/lib/theme";
 
-type Tone = "ink" | "soft" | "muted" | "accent" | "bg" | "onFill" | "onFillSoft";
+type Tone = "ink" | "soft" | "muted" | "accent" | "onFill" | "onFillSoft";
 
 export function Txt({ bold, size = 15, tone = "ink", style, ...props }: ComponentProps<typeof Text> & { bold?: boolean; size?: number; tone?: Tone }) {
   const color = useColor();
@@ -12,7 +12,7 @@ export function Txt({ bold, size = 15, tone = "ink", style, ...props }: Componen
 
 export function Title({ size = 34, style, ...props }: ComponentProps<typeof Text> & { size?: number }) {
   const color = useColor();
-  return <Text accessibilityRole="header" {...props} style={[{ fontFamily: font.display, fontSize: size, lineHeight: Math.round(size * 1.2), letterSpacing: 0.8, color: color.accent }, style]} />;
+  return <Text accessibilityRole="header" {...props} style={[{ fontFamily: font.display, fontSize: size, lineHeight: Math.round(size * 1.2), letterSpacing: 0.8, color: color.ink }, style]} />;
 }
 
 export function Label({ children, optional }: { children: ReactNode; optional?: boolean }) {
@@ -34,13 +34,13 @@ export function Eyebrow({ children }: { children: string }) {
 
 const useLooks = makeStyles((color) =>
   StyleSheet.create({
-    primary: { backgroundColor: color.accent },
+    primary: { backgroundColor: color.fill },
     secondary: { backgroundColor: color.raised },
-    outline: { borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
+    tinted: { backgroundColor: color.tint },
     quiet: { paddingHorizontal: 0 },
   }),
 );
-const TONES = { primary: "bg", secondary: "ink", outline: "accent", quiet: "muted" } as const;
+const TONES = { primary: "onFill", secondary: "ink", tinted: "accent", quiet: "muted" } as const;
 
 export function Button({ title, look = "secondary", busy, disabled, onPress, style }: { title: string; look?: keyof typeof TONES; busy?: boolean; disabled?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
   const color = useColor();
@@ -81,7 +81,7 @@ export function Field({ style, large, onFocus, onBlur, ...props }: ComponentProp
         setFocused(false);
         onBlur?.(event);
       }}
-      style={[styles.field, large && { minHeight: 56, fontSize: 19 }, props.multiline && styles.multiline, focused && { borderColor: color.accent, borderWidth: 2, paddingHorizontal: 15 }, style]}
+      style={[styles.field, large && { minHeight: 56, fontSize: 19 }, props.multiline && styles.multiline, focused && { borderColor: color.accent }, style]}
     />
   );
 }
@@ -120,9 +120,9 @@ export function Loading({ error, retry }: { error?: unknown; retry: () => void }
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
     button: { minHeight: 50, borderRadius: 25, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
-    field: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: color.panel, paddingHorizontal: 16, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: color.ink },
+    field: { minHeight: 50, borderRadius: 14, borderWidth: 2, borderColor: "transparent", backgroundColor: color.field, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: color.ink },
     multiline: { minHeight: 76, textAlignVertical: "top" },
     notice: { borderRadius: 14, backgroundColor: color.chip, paddingHorizontal: 16, paddingVertical: 12 },
-    empty: { borderRadius: 18, borderWidth: 1, borderStyle: "dashed", borderColor: color.line, padding: 20 },
+    empty: { borderRadius: 18, backgroundColor: color.panel, padding: 20 },
   }),
 );

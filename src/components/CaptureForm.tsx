@@ -49,7 +49,7 @@ export function CaptureForm({ exploring }: { exploring?: ConceptMatch | null }) 
       {existing ? (
         <div className="flex flex-col gap-2">
           <span className="font-semibold">Adding to a concept you already have</span>
-          <div className="flex min-h-14 items-center gap-3 rounded-[14px] bg-raised px-4 ring-2 ring-accent">
+          <div className="flex min-h-14 items-center gap-3 rounded-[14px] bg-field px-4 ring-2 ring-accent">
             <span className="min-w-0 flex-1 truncate text-xl font-medium">{existing.title}</span>
             <button type="button" onClick={clear} className="min-h-11 cursor-pointer text-muted hover:text-accent">
               Change
@@ -77,7 +77,7 @@ export function CaptureForm({ exploring }: { exploring?: ConceptMatch | null }) 
           {matches.length > 0 ? (
             <div className="flex flex-col gap-1">
               <span className="text-[13px] text-muted">Already in Curio. Pick one to add to it:</span>
-              <ul className="overflow-hidden rounded-[14px] border border-line bg-panel">
+              <ul className="overflow-hidden rounded-[14px] bg-field">
                 {matches.map((match) => (
                   <li key={match.id}>
                     <button type="button" onClick={() => pick(match)} className="flex min-h-11 w-full cursor-pointer flex-col justify-center px-4 py-2 text-left hover:bg-chip">

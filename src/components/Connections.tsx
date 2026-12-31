@@ -40,7 +40,7 @@ export function Connections({
         </p>
       )}
 
-      {connections.length === 0 && <p className="rounded-[18px] border border-dashed border-line p-4 text-muted">Not connected to anything yet.</p>}
+      {connections.length === 0 && <p className="empty">Not connected to anything yet.</p>}
       {connections.map((c) => (
         <details key={c.id} className="card">
           <summary className="flex min-h-11 cursor-pointer flex-col justify-center gap-0.5 p-3">

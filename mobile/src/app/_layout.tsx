@@ -10,6 +10,9 @@ import { ThemeProvider, useColor, useTheme } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
 
+// Keeps the tabs underneath when Curio is opened straight into a screen, such as by sharing to it.
+export const unstable_settings = { anchor: "(tabs)" };
+
 export default function RootLayout() {
   return (
     <ThemeProvider>
@@ -46,16 +49,16 @@ function Screens() {
   if (loading) return null; // the splash screen is still up
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.bg } }}>
+    <Stack screenOptions={{ headerShown: false, animation: "ios_from_right", contentStyle: { backgroundColor: color.bg } }}>
       <Stack.Protected guard={!!session} redirectTo="sign-in">
         <Stack.Screen name="index" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="capture" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+        <Stack.Screen name="capture" options={{ presentation: "formSheet", sheetAllowedDetents: [0.94], sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
         <Stack.Screen name="concept/[id]" />
         <Stack.Screen name="account" />
       </Stack.Protected>
       <Stack.Protected guard={!session} redirectTo="(tabs)">
-        <Stack.Screen name="sign-in" />
+        <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
       </Stack.Protected>
     </Stack>
   );

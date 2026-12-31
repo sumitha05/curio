@@ -16,10 +16,10 @@ export default function Account() {
         <Label>Signed in as</Label>
         <Txt bold>{session?.email}</Txt>
       </View>
-      <Button look="outline" title={scheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} onPress={toggle} />
+      <Button look="tinted" title={scheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} onPress={toggle} />
       <View style={{ gap: 10 }}>
         <Label>Version {Application.nativeApplicationVersion}</Label>
-        {canUpdate && <Button look="outline" title="Check for updates" busy={checking} onPress={() => check(true)} />}
+        {canUpdate && <Button look="tinted" title="Check for updates" busy={checking} onPress={() => check(true)} />}
         {message && <Notice>{message}</Notice>}
       </View>
       <Button title="Sign out" onPress={signOut} />

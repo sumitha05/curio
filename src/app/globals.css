@@ -7,12 +7,14 @@
   --bg: #f3f4f7;
   --panel: #ffffff;
   --raised: #e9ecf1;
-  --chip: #dde1e9;
+  --chip: #d8dde8;
+  --field: #e4e8f0;
   --line: #a3acbb;
-  --accent: #0d1017;
-  --fill: #262e3d;
+  --accent: #2a42aa;
+  --fill: #2a42aa;
   --on-fill: #ffffff;
-  --on-fill-soft: #c5cbd6;
+  --on-fill-soft: #d5dcf3;
+  --tint: #dde4fb;
   --ink: #141922;
   --soft: #3a4558;
   --muted: #566074;
@@ -22,12 +24,14 @@
   --bg: #0d1017;
   --panel: #141922;
   --raised: #1b2230;
-  --chip: #262e3d;
+  --chip: #2b3446;
+  --field: #1e2636;
   --line: #3a4558;
-  --accent: #ffffff;
-  --fill: #262e3d;
+  --accent: #a3b4ff;
+  --fill: #3450c4;
   --on-fill: #ffffff;
-  --on-fill-soft: #c5cbd6;
+  --on-fill-soft: #d5dcf3;
+  --tint: #1d2850;
   --ink: #e8eaf0;
   --soft: #c5cbd6;
   --muted: #a0a9b8;
@@ -38,11 +42,13 @@
   --color-panel: var(--panel);
   --color-raised: var(--raised);
   --color-chip: var(--chip);
+  --color-field: var(--field);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-fill: var(--fill);
   --color-on-fill: var(--on-fill);
   --color-on-fill-soft: var(--on-fill-soft);
+  --color-tint: var(--tint);
   --color-ink: var(--ink);
   --color-soft: var(--soft);
   --color-muted: var(--muted);
@@ -65,19 +71,22 @@ body {
     @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold;
   }
   .btn-primary {
-    @apply bg-accent text-bg hover:opacity-90;
+    @apply bg-fill text-on-fill hover:opacity-90;
   }
   .btn-outline {
-    @apply border border-accent bg-panel text-accent hover:bg-raised;
+    @apply bg-tint text-accent hover:opacity-85;
   }
   .btn-secondary {
     @apply bg-raised text-ink hover:bg-chip;
   }
   .field {
-    @apply min-h-12 w-full rounded-[14px] border border-line bg-panel px-4 text-sm text-ink outline-none placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent;
+    @apply min-h-12 w-full rounded-[14px] bg-field px-4 text-sm text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-accent;
   }
   .card {
-    @apply rounded-[18px] border border-line bg-panel;
+    @apply rounded-[18px] bg-panel;
+  }
+  .empty {
+    @apply rounded-[18px] bg-panel p-5 text-muted;
   }
   .notice {
     @apply rounded-[14px] bg-chip px-4 py-3 text-ink;
@@ -89,7 +98,7 @@ body {
     @apply text-xs font-semibold tracking-[0.08em] text-muted uppercase;
   }
   .display {
-    @apply font-display text-accent tracking-[0.03em] font-normal;
+    @apply font-display text-ink tracking-[0.03em] font-normal;
   }
 }
 
@@ -99,10 +108,210 @@ body {
   --xy-controls-button-background-color-hover-default: var(--raised);
   --xy-controls-button-color-default: var(--accent);
   --xy-controls-button-color-hover-default: var(--accent);
-  --xy-controls-button-border-color-default: var(--line);
+  --xy-controls-button-border-color-default: transparent;
   --xy-controls-box-shadow-default: none;
 }
 .react-flow__controls-button {
   width: 44px;
   height: 44px;
+}
+
+/* Motion. iOS's curve: quick to start, then a long, soft landing. The phone app uses the same one. */
+:root {
+  --ios: cubic-bezier(0.32, 0.72, 0, 1);
+}
+.glide {
+  transition: 0.42s var(--ios);
+  transition-property: top, left, width, max-width, padding, opacity, color;
+}
+
+/* A bottom sheet on phones, a centred window on larger screens. */
+.sheet {
+  --away: 0 100%;
+  transition:
+    translate 0.5s var(--ios),
+    opacity 0.3s;
+  @starting-style {
+    translate: var(--away);
+  }
+  &::backdrop {
+    background: rgb(0 0 0 / 0.55);
+    transition: opacity 0.4s;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+  &[data-dragging] {
+    transition: none;
+  }
+  &[data-closing] {
+    translate: var(--away);
+    transition-duration: 0.34s;
+    &::backdrop {
+      opacity: 0;
+    }
+  }
+}
+.details {
+  transition: translate 0.45s var(--ios);
+  @starting-style {
+    translate: 0 100%;
+  }
+}
+@media (width >= 48rem) {
+  .sheet {
+    --away: 0 2rem;
+    @starting-style {
+      opacity: 0;
+    }
+    &[data-closing] {
+      opacity: 0;
+    }
+  }
+  .details {
+    @starting-style {
+      translate: 100% 0;
+    }
+  }
+}
+
+/* Changing pages (see PageTransition). The tab bar and sidebar stay still on top. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(tab-bar),
+::view-transition-group(sidebar),
+::view-transition-group(theme-toggle) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(tab-bar),
+::view-transition-old(sidebar),
+::view-transition-old(theme-toggle) {
+  display: none;
+}
+::view-transition-new(tab-bar),
+::view-transition-new(sidebar),
+::view-transition-new(theme-toggle) {
+  animation: none;
+}
+@keyframes slide-from {
+  from {
+    translate: var(--shift);
+  }
+}
+@keyframes slide-to {
+  to {
+    translate: var(--shift);
+  }
+}
+@keyframes fade-from {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-to {
+  to {
+    opacity: 0;
+  }
+}
+::view-transition-new(.page-in) {
+  animation: fade-from 0.3s ease-out both;
+}
+::view-transition-old(.page-out) {
+  animation: fade-to 0.2s ease-out both;
+}
+/* Tabs: the old page fades as it moves aside, and the new one glides in from the tab's side. */
+::view-transition-new(.tab-right-in),
+::view-transition-new(.tab-left-in) {
+  --shift: 90px;
+  animation:
+    slide-from 0.42s var(--ios) both,
+    fade-from 0.26s ease-out both;
+}
+::view-transition-old(.tab-right-out),
+::view-transition-old(.tab-left-out) {
+  --shift: -60px;
+  animation:
+    slide-to 0.42s var(--ios) both,
+    fade-to 0.12s ease-out both;
+}
+::view-transition-new(.tab-left-in) {
+  --shift: -90px;
+}
+::view-transition-old(.tab-left-out) {
+  --shift: 60px;
+}
+/* Opening a concept: it slides over the page, which moves back a little. Going back is the reverse. */
+::view-transition-new(.nav-forward-in) {
+  --shift: 100%;
+  animation: slide-from 0.5s var(--ios) both;
+}
+::view-transition-old(.nav-forward-out) {
+  --shift: -30%;
+  animation: slide-to 0.5s var(--ios) both;
+}
+::view-transition-new(.nav-back-in) {
+  --shift: -30%;
+  animation: slide-from 0.5s var(--ios) both;
+}
+::view-transition-old(.nav-back-out) {
+  --shift: 100%;
+  animation: slide-to 0.5s var(--ios) both;
+}
+::view-transition-group(.nav-back-out) {
+  z-index: 1;
+}
+::view-transition-old(.sheet-out) {
+  --shift: 0 100%;
+  animation: slide-to 0.38s var(--ios) both;
+}
+::view-transition-group(.sheet-out) {
+  z-index: 20;
+}
+/* A whole-page slide is too much movement on a large screen. */
+@media (width >= 48rem) {
+  ::view-transition-new(.nav-forward-in) {
+    --shift: 70px;
+    animation:
+      slide-from 0.45s var(--ios) both,
+      fade-from 0.3s ease-out both;
+  }
+  ::view-transition-old(.nav-forward-out) {
+    --shift: -40px;
+    animation:
+      slide-to 0.45s var(--ios) both,
+      fade-to 0.18s ease-out both;
+  }
+  ::view-transition-new(.nav-back-in) {
+    --shift: -40px;
+    animation:
+      slide-from 0.45s var(--ios) both,
+      fade-from 0.3s ease-out both;
+  }
+  ::view-transition-old(.nav-back-out) {
+    --shift: 70px;
+    animation:
+      slide-to 0.45s var(--ios) both,
+      fade-to 0.18s ease-out both;
+  }
+  ::view-transition-old(.sheet-out) {
+    --shift: 0 2rem;
+    animation:
+      slide-to 0.3s var(--ios) both,
+      fade-to 0.2s ease-out both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glide,
+  .details,
+  .sheet,
+  .sheet::backdrop {
+    transition: none;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+  }
 }

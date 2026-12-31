@@ -54,7 +54,7 @@ export function TopicKind({ isMaster, onChange }: { isMaster: boolean; onChange:
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
     on: { backgroundColor: color.fill },
-    row: { flexDirection: "row", flexWrap: "wrap", gap: 4, borderRadius: 18, borderWidth: 1, borderColor: color.line, padding: 4, backgroundColor: color.panel },
+    row: { flexDirection: "row", flexWrap: "wrap", gap: 4, borderRadius: 18, padding: 4, backgroundColor: color.field },
     option: { flexGrow: 1, flexBasis: "40%", minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 14, paddingHorizontal: 8, paddingVertical: 8 },
   }),
 );

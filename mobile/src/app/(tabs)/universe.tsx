@@ -2,12 +2,13 @@ import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { SlideInDown, SlideOutDown, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Line } from "react-native-svg";
 import { MatchList } from "@/components/ConceptPicker";
 import { Button, Empty, Eyebrow, Field, Loading, Notice, Title, Txt } from "@/components/ui";
 import { type Graph, type GraphNode, messageFor, useApi } from "@/lib/api";
+import { iosEasing } from "@/lib/motion";
 import { useTabBarSpace } from "@/lib/tab-bar";
 import { makeStyles, useColor } from "@/lib/theme";
 
@@ -185,7 +186,7 @@ function Details({ graph, selected, onGo, onClose }: { graph: Graph; selected: G
   const titles = new Map(graph.concepts.map((c) => [c.id, c.title]));
   const connections = graph.relationships.filter((r) => r.source === selected.id || r.target === selected.id);
   return (
-    <View style={styles.details}>
+    <Animated.View entering={SlideInDown.duration(450).easing(iosEasing)} exiting={SlideOutDown.duration(320).easing(iosEasing)} style={styles.details}>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 20 }}>
         <Title size={28}>{selected.title}</Title>
         <Txt tone="soft">{selected.shortDescription || "Quick capture · no description yet"}</Txt>
@@ -205,18 +206,18 @@ function Details({ graph, selected, onGo, onClose }: { graph: Graph; selected: G
       </ScrollView>
       <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingBottom: tabBarSpace }}>
         <Button style={{ flex: 1 }} title="Close" onPress={onClose} />
-        <Button look="outline" style={{ flex: 1 }} title="Open full note" onPress={() => router.push(`/concept/${selected.id}`)} />
+        <Button look="tinted" style={{ flex: 1 }} title="Open full note" onPress={() => router.push(`/concept/${selected.id}`)} />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
     matches: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4 },
-    node: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 10, borderWidth: 1, borderColor: color.line, backgroundColor: color.panel },
-    loose: { backgroundColor: color.bg, borderStyle: "dashed", borderColor: color.line },
-    active: { backgroundColor: color.fill, borderStyle: "solid", borderColor: color.accent },
-    details: { maxHeight: "58%", borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: color.panel, borderWidth: 1, borderBottomWidth: 0, borderColor: color.line },
+    node: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 10, backgroundColor: color.tint },
+    loose: { backgroundColor: color.bg, borderWidth: 1, borderStyle: "dashed", borderColor: color.line },
+    active: { backgroundColor: color.fill, borderWidth: 0 },
+    details: { maxHeight: "58%", borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: color.panel },
   }),
 );

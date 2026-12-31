@@ -223,7 +223,7 @@ function NewConnection({ id, title, types, onAdded }: { id: string; title: strin
   const [target, setTarget] = useState<{ id: string; title: string } | null>(null);
   const [explanation, setExplanation] = useState("");
   const { busy, error, run } = useAction();
-  if (!open) return <Button look="outline" title="Connect to another concept" onPress={() => setOpen(true)} />;
+  if (!open) return <Button look="tinted" title="Connect to another concept" onPress={() => setOpen(true)} />;
 
   async function add() {
     const added = await run(() => api(`/concepts/${id}/connections`, "POST", { targetId: target?.id, relationshipType: type, explanation }));
@@ -243,7 +243,7 @@ function NewConnection({ id, title, types, onAdded }: { id: string; title: strin
         <Field accessibilityLabel="Relationship" placeholder="Pick one, or type your own" value={type} onChangeText={setType} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {types.map((option) => (
-            <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === type }} onPress={() => setType(option)} hitSlop={4} style={{ minHeight: 40, justifyContent: "center", borderRadius: 20, paddingHorizontal: 14, backgroundColor: option === type ? color.fill : color.raised }}>
+            <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === type }} onPress={() => setType(option)} hitSlop={4} style={{ minHeight: 40, justifyContent: "center", borderRadius: 20, paddingHorizontal: 14, backgroundColor: option === type ? color.fill : color.field }}>
               <Txt size={13} tone={option === type ? "onFill" : "soft"}>{option}</Txt>
             </Pressable>
           ))}
@@ -258,7 +258,7 @@ function NewConnection({ id, title, types, onAdded }: { id: string; title: strin
         <Field accessibilityLabel="Explanation" placeholder="Why are these connected?" value={explanation} onChangeText={setExplanation} />
       </View>
       {error && <Notice alert>{error}</Notice>}
-      <Button look="outline" title="Connect" busy={busy} disabled={!target || !type.trim()} onPress={add} />
+      <Button look="tinted" title="Connect" busy={busy} disabled={!target || !type.trim()} onPress={add} />
       <Button look="quiet" title="Cancel" disabled={busy} onPress={() => setOpen(false)} />
     </View>
   );

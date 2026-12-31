@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { addImage, captureConcept, connect, editConcept, editConnection, isId, removeConcept, removeConnection, removeImage, searchTitles } from "@/lib/concepts";
 import { requireUserId } from "@/lib/user";
 
@@ -34,9 +34,9 @@ export async function createConcept(form: FormData) {
   const flag = saved.existed ? "added" : "saved";
   if (text(form, "then") === "another") {
     const from = saved.nextFromId ? `&from=${saved.nextFromId}` : "";
-    redirect(`/capture?${flag}=${encodeURIComponent(saved.title)}&n=${Date.now()}${from}`);
+    redirect(`/capture?${flag}=${encodeURIComponent(saved.title)}&n=${Date.now()}${from}`, RedirectType.replace);
   }
-  redirect(`/concepts/${saved.id}?${flag}=1`);
+  redirect(`/concepts/${saved.id}?${flag}=1`, RedirectType.replace);
 }
 
 export async function updateConcept(id: string, form: FormData) {

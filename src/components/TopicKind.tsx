@@ -8,7 +8,7 @@ export function TopicKind({ isMaster = false }: { isMaster?: boolean }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="label mb-2">Topic type</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-[18px] border border-line bg-panel p-1">
+      <div className="grid grid-cols-2 gap-1 rounded-[18px] bg-field p-1">
         {KINDS.map((kind) => (
           <label
             key={kind.value}

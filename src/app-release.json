@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "version": "0.4.1",
-  "notes": "The original dark colours are back, with a matching light mode.",
-  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.4.1-OgR2Hx9xfkptrkTDHsvW7WyOuHG55f.apk",
-  "size": 36203832
+  "versionCode": 6,
+  "version": "0.5.0",
+  "notes": "Blue buttons, a new tab bar with its own + button, Quick Capture as a bottom sheet, and smooth transitions everywhere.",
+  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.5.0-tYzEPFw8yEnKW2wYsmU8JXtKscLWfZ.apk",
+  "size": 36207652
 }

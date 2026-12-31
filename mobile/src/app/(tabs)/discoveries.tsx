@@ -36,13 +36,13 @@ export default function Discoveries() {
       {data?.length === 0 && <Empty>No Master topics yet. Tap + and choose “Master topic”, or open a saved concept and change its topic type.</Empty>}
       {data?.map((master) => (
         <View key={master.id} style={{ ...card, overflow: "hidden" }}>
-          <Pressable accessibilityRole="button" onPress={() => router.push(`/concept/${master.id}`)} style={{ backgroundColor: color.fill, paddingHorizontal: 18, paddingVertical: 14 }}>
-            <Title size={26} style={{ color: color.onFill }}>{master.title}</Title>
-            {master.shortDescription !== "" && <Txt tone="onFillSoft">{master.shortDescription}</Txt>}
+          <Pressable accessibilityRole="button" onPress={() => router.push(`/concept/${master.id}`)} style={{ backgroundColor: color.tint, paddingHorizontal: 18, paddingVertical: 14 }}>
+            <Title size={26}>{master.title}</Title>
+            {master.shortDescription !== "" && <Txt tone="soft">{master.shortDescription}</Txt>}
           </Pressable>
           <View style={{ gap: 12, padding: 18 }}>
             {master.discoveries.length > 0 ? <Trail discoveries={master.discoveries} depth={0} /> : <Txt tone="muted">Nothing found from here yet.</Txt>}
-            <Button look="outline" title="Add discovery" onPress={() => router.push({ pathname: "/capture", params: { from: master.id, fromTitle: master.title } })} />
+            <Button look="tinted" title="Add discovery" onPress={() => router.push({ pathname: "/capture", params: { from: master.id, fromTitle: master.title } })} />
           </View>
         </View>
       ))}

@@ -49,6 +49,13 @@ function CaptureForm() {
   const set = (change: Partial<Draft>) => setDraft((old) => ({ ...old, ...change }));
   const matches = useMatches(existing ? "" : title);
 
+  // Bring a message into view once it is on screen: focusing the title can leave it hidden above.
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => scrollRef.current?.scrollTo({ y: 0 }), 150);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   // Name the topic from the link, whether it was shared or pasted, unless a name is already there.
   const [readingLink, setReadingLink] = useState(false);
   const link = url.trim();
@@ -99,12 +106,10 @@ function CaptureForm() {
   async function save(then: "save" | "another") {
     if (!existing && !title.trim()) {
       setMessage({ text: "Add what you found first.", alert: true });
-      scrollRef.current?.scrollTo({ y: 0 });
       return titleRef.current?.focus();
     }
     if (link && !LINK.test(link)) {
-      setMessage({ text: "That source link doesn’t look right. It should start with https://", alert: true });
-      return scrollRef.current?.scrollTo({ y: 0 });
+      return setMessage({ text: "That source link doesn’t look right. It should start with https://", alert: true });
     }
     setBusy(then);
     setMessage(null);
@@ -124,7 +129,6 @@ function CaptureForm() {
     } finally {
       setBusy(null);
     }
-    scrollRef.current?.scrollTo({ y: 0 });
   }
 
   async function retryPhotos() {
@@ -137,7 +141,7 @@ function CaptureForm() {
 
   if (unsent) {
     return (
-      <StackScreen title="Quick Capture" close>
+      <StackScreen title="Quick Capture" sheet>
         {message && <Notice alert>{message.text}</Notice>}
         <Button look="primary" title="Try the images again" busy={busy !== null} onPress={retryPhotos} />
         <Button title="Continue without them" disabled={busy !== null} onPress={() => finish(unsent.saved, "save")} />
@@ -146,7 +150,7 @@ function CaptureForm() {
   }
 
   return (
-    <StackScreen title="Quick Capture" close ref={scrollRef}>
+    <StackScreen title="Quick Capture" sheet ref={scrollRef}>
       {message && <Notice alert={message.alert}>{message.text}</Notice>}
       {existing ? (
         <View style={{ gap: 8 }}>

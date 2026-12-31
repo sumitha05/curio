@@ -15,21 +15,33 @@ export function IconButton({ label, onPress, children }: { label: string; onPres
   );
 }
 
-/** A screen opened over the tabs: a header with a way back, and a scrolling form. */
-export function StackScreen({ title, close, children, ref }: { title: string; close?: boolean; children: ReactNode; ref?: Ref<ScrollViewInstance> }) {
+/** A screen opened over the tabs: a header with a way back, and a scrolling form. A `sheet` slides up and is pulled down to close. */
+export function StackScreen({ title, sheet, children, ref }: { title: string; sheet?: boolean; children: ReactNode; ref?: Ref<ScrollViewInstance> }) {
   const color = useColor();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const Icon = close ? X : ArrowLeft;
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/concepts"));
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingVertical: 4, gap: 4 }}>
-        <IconButton label={close ? "Close" : "Back"} onPress={() => (router.canGoBack() ? router.back() : router.replace("/concepts"))}>
-          <Icon color={color.accent} size={24} />
-        </IconButton>
-        <Title size={26}>{title}</Title>
-      </View>
-      <ScrollView ref={ref} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 20, padding: 20, paddingTop: 8, paddingBottom: insets.bottom + 32 }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: sheet ? color.panel : color.bg, paddingTop: sheet ? 0 : insets.top }}>
+      {sheet ? (
+        <View style={{ paddingTop: 10, paddingLeft: 20, paddingRight: 8 }}>
+          <View style={{ alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: color.line }} />
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Title size={28} style={{ flex: 1 }}>{title}</Title>
+            <IconButton label="Close" onPress={leave}>
+              <X color={color.accent} size={24} />
+            </IconButton>
+          </View>
+        </View>
+      ) : (
+        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 8, paddingVertical: 4, gap: 4 }}>
+          <IconButton label="Back" onPress={leave}>
+            <ArrowLeft color={color.accent} size={24} />
+          </IconButton>
+          <Title size={26} style={{ flexShrink: 1 }}>{title}</Title>
+        </View>
+      )}
+      <ScrollView ref={ref} nestedScrollEnabled={sheet} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 20, padding: 20, paddingTop: 8, paddingBottom: insets.bottom + 32 }}>
         {children}
       </ScrollView>
     </KeyboardAvoidingView>

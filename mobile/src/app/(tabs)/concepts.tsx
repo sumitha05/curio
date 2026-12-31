@@ -52,10 +52,10 @@ export default function Concepts() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.muted} colors={[color.accent]} />}
         ListEmptyComponent={data ? <Empty>{q ? "Nothing matches that search." : "No concepts yet. Tap + to capture the first thing you find."}</Empty> : <Loading error={error} retry={reload} />}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => router.push(`/concept/${item.id}`)} style={({ pressed }) => [card, { gap: 4, padding: 18, opacity: pressed ? 0.7 : 1 }, item.isMaster && { backgroundColor: color.fill }]}>
-            <Title size={23} accessibilityRole="text" style={item.isMaster && { color: color.onFill }}>{item.title}</Title>
-            <Txt tone={item.isMaster ? "onFillSoft" : "muted"} numberOfLines={3}>{item.shortDescription || "Quick capture · add a description"}</Txt>
-            {item.isMaster && <Txt bold size={12} tone="onFill">Master topic</Txt>}
+          <Pressable accessibilityRole="button" onPress={() => router.push(`/concept/${item.id}`)} style={({ pressed }) => [card, { gap: 4, padding: 18, opacity: pressed ? 0.7 : 1 }, item.isMaster && { backgroundColor: color.tint }]}>
+            <Title size={23} accessibilityRole="text">{item.title}</Title>
+            <Txt tone={item.isMaster ? "soft" : "muted"} numberOfLines={3}>{item.shortDescription || "Quick capture · add a description"}</Txt>
+            {item.isMaster && <Txt bold size={12} tone="accent">Master topic</Txt>}
           </Pressable>
         )}
       />

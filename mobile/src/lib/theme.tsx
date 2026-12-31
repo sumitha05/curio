@@ -2,18 +2,21 @@ import * as SecureStore from "expo-secure-store";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useState } from "react";
 import { Appearance } from "react-native";
 
-// `accent` is for text, icons, outlines and main buttons; `fill` is for selected and highlighted areas.
+// `accent` is for blue text and icons, `fill` for solid blue buttons and selected items, `tint` for pale blue areas.
 // The website uses the same colours (globals.css).
 const light = {
   bg: "#f3f4f7",
   panel: "#ffffff",
+  bar: "#ffffff",
   raised: "#e9ecf1",
-  chip: "#dde1e9",
+  chip: "#d8dde8",
+  field: "#e4e8f0",
   line: "#a3acbb",
-  accent: "#0d1017",
-  fill: "#262e3d",
+  accent: "#2a42aa",
+  fill: "#2a42aa",
   onFill: "#ffffff",
-  onFillSoft: "#c5cbd6",
+  onFillSoft: "#d5dcf3",
+  tint: "#dde4fb",
   ink: "#141922",
   soft: "#3a4558",
   muted: "#566074",
@@ -22,13 +25,16 @@ export type Colors = typeof light;
 const dark: Colors = {
   bg: "#0d1017",
   panel: "#141922",
+  bar: "#1b2230",
   raised: "#1b2230",
-  chip: "#262e3d",
+  chip: "#2b3446",
+  field: "#1e2636",
   line: "#3a4558",
-  accent: "#ffffff",
-  fill: "#262e3d",
+  accent: "#a3b4ff",
+  fill: "#3450c4",
   onFill: "#ffffff",
-  onFillSoft: "#c5cbd6",
+  onFillSoft: "#d5dcf3",
+  tint: "#1d2850",
   ink: "#e8eaf0",
   soft: "#c5cbd6",
   muted: "#a0a9b8",
@@ -78,8 +84,8 @@ export function makeStyles<T>(create: (color: Colors) => T) {
   };
 }
 
-/** A card with a thin outline. */
+/** A plain card, set apart by its colour. */
 export function useCard() {
   const color = useColor();
-  return { borderRadius: 18, borderWidth: 1, borderColor: color.line, backgroundColor: color.panel };
+  return { borderRadius: 18, backgroundColor: color.panel };
 }

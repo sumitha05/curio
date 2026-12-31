@@ -3,7 +3,7 @@
     "name": "Curio",
     "slug": "curio",
     "scheme": "curio",
-    "version": "0.4.1",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,9 +14,9 @@
     },
     "android": {
       "package": "app.curio.mobile",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
-        "backgroundColor": "#0d1017",
+        "backgroundColor": "#2a42aa",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -63,7 +63,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0d1017",
+          "backgroundColor": "#2a42aa",
           "image": "./assets/splash-icon.png",
           "imageWidth": 140
         }
@@ -87,7 +87,8 @@
         }
       ],
       "expo-image",
-      "./plugins/release-signing"
+      "./plugins/release-signing",
+      "./plugins/ios-transitions"
     ],
     "experiments": {
       "typedRoutes": true

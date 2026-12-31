@@ -2,7 +2,8 @@
 
 import { Compass, Library, Lightbulb, Orbit, Plus } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useSelectedLayoutSegment } from "next/navigation";
+import { useState } from "react";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -12,12 +13,30 @@ const items = [
   { href: "/concepts", label: "Concepts", Icon: Lightbulb },
   { href: "/sources", label: "Sources", Icon: Library },
 ];
+const WIDE = 2.8; // on phones the active tab is this many times as wide as the others, to fit its label
+const share = (tabs: number) => `${(tabs * 100) / (items.length - 1 + WIDE)}%`;
+
+/** Which tab is lit. It changes as soon as a tab is pressed, without waiting for the page to load. */
+function useTabs() {
+  // The layout’s own segment, so the tab stays lit while Quick Capture is open over it.
+  const segment = useSelectedLayoutSegment();
+  const [pressed, setPressed] = useState<{ from: string | null; index: number } | null>(null);
+  const current = items.findIndex((item) => item.href === `/${segment}`);
+  const active = pressed && pressed.from === segment ? pressed.index : current;
+  const link = (index: number) => ({
+    href: items[index].href,
+    "aria-current": index === active ? ("page" as const) : undefined,
+    transitionTypes: [index > current ? "tab-right" : "tab-left"],
+    onNavigate: () => setPressed({ from: segment, index }),
+  });
+  return { active, link, segment };
+}
 
 export function Sidebar() {
-  const path = usePathname();
+  const { active, link } = useTabs();
   return (
-    <nav aria-label="Main" className="hidden w-60 flex-none flex-col gap-6 border-r border-line px-4 py-6 md:sticky md:top-0 md:flex md:h-dvh">
-      <Link href="/concepts" className="display flex items-center gap-3 px-2 text-[25px]">
+    <nav aria-label="Main" className="hidden w-60 flex-none flex-col gap-6 bg-panel px-4 py-6 [view-transition-name:sidebar] md:sticky md:top-0 md:flex md:h-dvh">
+      <Link {...link(2)} aria-current={undefined} className="display flex items-center gap-3 px-2 text-[25px]">
         <Logo className="h-7" />
         Curio
       </Link>
@@ -25,21 +44,14 @@ export function Sidebar() {
         <Plus aria-hidden="true" size={18} />
         Quick Capture
       </Link>
-      <div className="flex flex-col gap-1">
-        {items.map((item) => {
-          const active = path.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`flex min-h-11 items-center gap-3 rounded-full px-4 ${active ? "bg-fill font-semibold text-on-fill" : "text-muted hover:text-ink"}`}
-            >
-              <item.Icon aria-hidden="true" size={18} />
-              {item.label}
-            </Link>
-          );
-        })}
+      <div className="relative flex flex-col gap-1">
+        {active >= 0 && <span aria-hidden="true" className="glide absolute inset-x-0 h-11 rounded-full bg-fill" style={{ top: `${active * 3}rem` }} />}
+        {items.map((item, index) => (
+          <Link key={item.href} {...link(index)} className={`glide relative flex h-11 items-center gap-3 rounded-full px-4 ${index === active ? "font-semibold text-on-fill" : "text-muted hover:text-ink"}`}>
+            <item.Icon aria-hidden="true" size={18} />
+            {item.label}
+          </Link>
+        ))}
       </div>
       <ThemeToggle labelled className="mt-auto flex min-h-11 px-4" />
     </nav>
@@ -47,37 +59,37 @@ export function Sidebar() {
 }
 
 export function BottomNav() {
-  const path = usePathname();
-  const tab = ({ href, label, Icon }: (typeof items)[number]) => {
-    const active = path.startsWith(href);
-    return (
-      <Link
-        key={href}
-        href={href}
-        aria-label={label}
-        aria-current={active ? "page" : undefined}
-        className={`flex h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-full text-[13px] ${active ? "flex-[2.6] bg-fill font-semibold text-on-fill" : "flex-1 text-accent"}`}
-      >
-        <Icon aria-hidden="true" size={22} strokeWidth={1.75} className="flex-none" />
-        {active && <span className="truncate">{label}</span>}
-      </Link>
-    );
-  };
+  const { active, link, segment } = useTabs();
   return (
-    <nav
-      aria-label="Main"
-      className="fixed inset-x-4 bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] z-30 flex h-[68px] items-center rounded-full border border-line bg-bg px-2 md:hidden"
-    >
-      {items.slice(0, 2).map(tab)}
+    <div className="fixed inset-x-4 bottom-[calc(0.875rem+env(safe-area-inset-bottom,0px))] z-30 flex items-center gap-2.5 [view-transition-name:tab-bar] md:hidden">
+      <nav aria-label="Main" className="h-16 min-w-0 flex-1 rounded-full bg-panel p-1.5 shadow-[0_6px_24px_rgb(0_0_0/0.22)] dark:bg-raised">
+        <div className="relative flex h-full items-center">
+          {active >= 0 && <span aria-hidden="true" className="glide absolute inset-y-0 rounded-full bg-fill" style={{ left: share(active), width: share(WIDE) }} />}
+          {items.map(({ label, Icon, href }, index) => {
+            const on = index === active;
+            return (
+              <Link
+                key={href}
+                {...link(index)}
+                aria-label={label}
+                style={{ width: active < 0 ? "25%" : share(on ? WIDE : 1) }}
+                className={`glide relative flex h-full min-w-0 items-center justify-center text-[13px] font-semibold ${on ? "text-on-fill" : "text-accent"}`}
+              >
+                <Icon aria-hidden="true" size={22} strokeWidth={1.75} className="flex-none" />
+                <span className={`glide overflow-hidden whitespace-nowrap ${on ? "max-w-24 pl-1.5 opacity-100" : "max-w-0 opacity-0"}`}>{label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
       <Link
         href="/capture"
         aria-label="Quick Capture"
-        aria-current={path.startsWith("/capture") ? "page" : undefined}
-        className="mx-0.5 flex size-[50px] flex-none items-center justify-center rounded-full border border-line bg-panel text-accent active:bg-chip"
+        aria-current={segment === "capture" ? "page" : undefined}
+        className="flex size-16 flex-none items-center justify-center rounded-full bg-fill text-on-fill shadow-[0_6px_24px_rgb(0_0_0/0.22)] transition-transform duration-200 active:scale-92"
       >
-        <Plus aria-hidden="true" size={26} />
+        <Plus aria-hidden="true" size={28} />
       </Link>
-      {items.slice(2).map(tab)}
-    </nav>
+    </div>
   );
 }

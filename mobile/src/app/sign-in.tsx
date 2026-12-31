@@ -38,7 +38,7 @@ export default function SignIn() {
         <View style={{ gap: 12 }}>
           {error && <Notice alert>{error}</Notice>}
           <Button look="primary" title="Continue with Google" busy={busy === "google"} disabled={busy !== null} onPress={() => start("google")} />
-          <Button look="outline" title="Continue with GitHub" busy={busy === "github"} disabled={busy !== null} onPress={() => start("github")} />
+          <Button look="tinted" title="Continue with GitHub" busy={busy === "github"} disabled={busy !== null} onPress={() => start("github")} />
         </View>
       </ScrollView>
     </SafeAreaView>

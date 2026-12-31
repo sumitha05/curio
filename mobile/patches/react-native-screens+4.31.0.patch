@@ -1,0 +1,26 @@
+diff --git a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetAnimationCoordinator.kt b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetAnimationCoordinator.kt
+index f97d7ba..dbc4965 100644
+--- a/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetAnimationCoordinator.kt
++++ b/node_modules/react-native-screens/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetAnimationCoordinator.kt
+@@ -56,6 +56,10 @@ internal class SheetAnimationCoordinator(
+                 dimmingDelegate.willDimForDetentIndex(screen, screen.sheetInitialDetentIndex)
+             }?.with(alphaAnimator)
+ 
++        // Curio: move like an iOS sheet.
++        animatorSet.duration = 500
++        animatorSet.interpolator = android.view.animation.PathInterpolator(0.32f, 0.72f, 0f, 1f)
++
+         attachCommonListeners(animatorSet, isEnter = true, screenStackFragment)
+ 
+         return animatorSet
+@@ -74,6 +78,10 @@ internal class SheetAnimationCoordinator(
+ 
+         animatorSet.play(alphaAnimator).with(slideAnimator)
+ 
++        // Curio: move like an iOS sheet.
++        animatorSet.duration = 380
++        animatorSet.interpolator = android.view.animation.PathInterpolator(0.32f, 0.72f, 0f, 1f)
++
+         attachCommonListeners(animatorSet, isEnter = false, screenStackFragment)
+ 
+         return animatorSet
