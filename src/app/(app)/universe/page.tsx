@@ -10,8 +10,8 @@ export default async function UniversePage() {
     return (
       <div className="flex flex-col gap-6 p-6 md:p-8">
         <h1 className="display text-[35px] leading-[43px]">Universe</h1>
-        <p className="max-w-xl rounded-[14px] border border-dashed border-dash p-8 text-muted">
-          Your universe is empty. <Link href="/capture" className="text-white underline">Capture the first thing you find</Link> and it appears here.
+        <p className="max-w-xl rounded-[18px] border border-dashed border-line p-8 text-muted">
+          Your universe is empty. <Link href="/capture" className="text-accent underline">Capture the first thing you find</Link> and it appears here.
         </p>
       </div>
     );

@@ -35,14 +35,14 @@ export function Connections({
         ))}
       </datalist>
       {error && ERRORS[error] && (
-        <p role="alert" className="rounded-[4px] bg-raised px-4 py-3 text-white">
+        <p role="alert" className="notice">
           {ERRORS[error]}
         </p>
       )}
 
-      {connections.length === 0 && <p className="rounded-[14px] border border-dashed border-dash p-4 text-muted">Not connected to anything yet.</p>}
+      {connections.length === 0 && <p className="rounded-[18px] border border-dashed border-line p-4 text-muted">Not connected to anything yet.</p>}
       {connections.map((c) => (
-        <details key={c.id} className="rounded-[10px] bg-panel">
+        <details key={c.id} className="card">
           <summary className="flex min-h-11 cursor-pointer flex-col justify-center gap-0.5 p-3">
             <span className="text-xs text-muted">{c.outgoing ? `${c.type} →` : `← ${c.type}`}</span>
             <span className="font-medium">{c.otherTitle}</span>
@@ -59,7 +59,7 @@ export function Connections({
               </div>
             </form>
             <form action={deleteRelationship.bind(null, c.id, conceptId)}>
-              <button type="submit" className="btn px-0 text-muted hover:text-white">
+              <button type="submit" className="btn px-0 text-muted hover:text-accent">
                 Remove connection
               </button>
             </form>
@@ -70,7 +70,7 @@ export function Connections({
       {!hasOthers ? (
         <p className="text-muted">Capture another concept to connect this one to.</p>
       ) : (
-        <form action={createRelationship.bind(null, conceptId)} className="flex flex-col gap-3 rounded-[14px] bg-panel p-4">
+        <form action={createRelationship.bind(null, conceptId)} className="flex flex-col gap-3 card p-4">
           <p className="font-semibold">Connect “{conceptTitle}” to…</p>
           <div className="flex flex-col gap-2">
             <label htmlFor="relationshipType" className="label">
@@ -86,7 +86,7 @@ export function Connections({
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="explanation" className="label">
-              Explanation <span className="text-dim">· optional</span>
+              Explanation <span className="text-muted">· optional</span>
             </label>
             <input id="explanation" name="explanation" placeholder="Why are these connected?" className="field" />
           </div>

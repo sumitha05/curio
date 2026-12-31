@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { decode, encode } from "next-auth/jwt";
 import { isAllowed } from "@/auth";
 import { authConfigured, getUserId, userIdForEmail } from "@/lib/user";
@@ -35,8 +36,27 @@ export async function exchangeCode(code: string, verifier: string) {
   const expected = Buffer.from(payload.challenge);
   const actual = Buffer.from(createHash("sha256").update(verifier).digest("base64url"));
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
-  if (!isAllowed(payload.email)) return null;
-  return { email: payload.email, token: await encode({ ...TOKEN, secret: secret(), token: { email: payload.email } }) };
+  return createSession(payload.email);
+}
+
+async function createSession(email: string) {
+  if (!isAllowed(email)) return null;
+  return { email, token: await encode({ ...TOKEN, secret: secret(), token: { email } }) };
+}
+
+const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+
+/** Checks that Google issued this identity token, for this app, to someone whose email it has confirmed. */
+export async function exchangeGoogleToken(idToken: string, keys: JWTVerifyGetKey = googleKeys) {
+  const audience = process.env.AUTH_GOOGLE_ID;
+  if (!idToken || !audience) return null;
+  try {
+    const { payload } = await jwtVerify(idToken, keys, { audience, issuer: ["https://accounts.google.com", "accounts.google.com"], algorithms: ["RS256"], requiredClaims: ["exp"] });
+    if (payload.email_verified !== true || typeof payload.email !== "string") return null;
+    return await createSession(payload.email.toLowerCase());
+  } catch {
+    return null;
+  }
 }
 
 async function apiUserId(request: Request): Promise<string | null> {

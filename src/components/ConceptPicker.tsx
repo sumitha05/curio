@@ -42,7 +42,7 @@ export function ConceptPicker({
 
   if (picked) {
     return (
-      <div className="flex min-h-12 items-center gap-3 rounded-[4px] bg-bg px-4">
+      <div className="flex min-h-12 items-center gap-3 rounded-[14px] border border-line bg-raised px-4">
         <span className="min-w-0 flex-1 truncate font-medium">{picked.title}</span>
         <button
           type="button"
@@ -52,7 +52,7 @@ export function ConceptPicker({
             setMatches(null);
             setTimeout(() => inputRef.current?.focus(), 0);
           }}
-          className="min-h-11 cursor-pointer text-muted hover:text-white"
+          className="min-h-11 cursor-pointer text-muted hover:text-accent"
         >
           Change
         </button>
@@ -75,7 +75,7 @@ export function ConceptPicker({
       />
       {matches && matches.length === 0 && <span className="text-[13px] text-muted">No saved concept matches.</span>}
       {matches && matches.length > 0 && (
-        <ul className="overflow-hidden rounded-[4px] bg-raised">
+        <ul className="overflow-hidden rounded-[14px] border border-line bg-panel">
           {matches.map((match) => (
             <li key={match.id}>
               <button

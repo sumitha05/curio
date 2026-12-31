@@ -29,10 +29,10 @@ const FIT = { padding: 0.15, maxZoom: 1.1, minZoom: 0.55 };
 
 function ConceptPill({ data }: NodeProps<ConceptNode>) {
   const look = data.active
-    ? "border-2 border-white bg-chip font-semibold text-white ring-[6px] ring-white/10"
+    ? "border border-accent bg-fill font-semibold text-on-fill"
     : data.connected
-      ? "border border-transparent bg-chip text-ink"
-      : "border border-dashed border-[#5a667a] bg-panel text-muted";
+      ? "border border-accent bg-panel text-ink"
+      : "border border-dashed border-line bg-bg text-muted";
   return (
     <div className={`flex h-11 cursor-pointer items-center justify-center rounded-full px-4 text-sm whitespace-nowrap ${look}`}>
       <Handle type="target" position={Position.Top} className="!top-1/2 !left-1/2 !opacity-0" isConnectable={false} />
@@ -94,11 +94,11 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
           target: r.target,
           type: "straight",
           label: active ? r.type.toLowerCase() : undefined,
-          labelStyle: { fill: "#ffffff", fontSize: 12 },
-          labelBgStyle: { fill: "#0d1017" },
+          labelStyle: { fill: "var(--ink)", fontSize: 12 },
+          labelBgStyle: { fill: "var(--bg)" },
           labelBgPadding: [8, 3] as [number, number],
           labelBgBorderRadius: 6,
-          style: { stroke: active ? "#ffffff" : "#3a4558", strokeWidth: active ? 2 : 1.5 },
+          style: { stroke: active ? "var(--accent)" : "var(--line)", strokeWidth: active ? 2 : 1.5 },
         };
       }),
     );
@@ -142,7 +142,7 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
 
   return (
     <div className="flex h-[calc(100dvh-var(--bottom-nav))] flex-col md:h-dvh">
-      <div className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-3 md:px-6 md:py-4">
+      <div className="relative z-10 flex flex-wrap items-center gap-3 py-3 pr-18 pl-4 md:px-6 md:py-4">
         <h1 className="display mr-3 text-[28px] leading-[34px]">Universe</h1>
         <div className="relative min-w-52 flex-1 md:max-w-xs">
           <input
@@ -151,10 +151,10 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
             onChange={(event) => setQuery(event.target.value)}
             aria-label="Find a concept"
             placeholder="Find a concept"
-            className="field !min-h-11 !bg-panel"
+            className="field !min-h-11"
           />
           {matches.length > 0 && (
-            <ul className="absolute inset-x-0 top-full mt-1 overflow-hidden rounded-[10px] bg-raised shadow-xl">
+            <ul className="absolute inset-x-0 top-full mt-1 overflow-hidden rounded-[14px] border border-line bg-panel shadow-lg">
               {matches.map((c) => (
                 <li key={c.id}>
                   <button type="button" onClick={() => focus(c.id)} className="flex min-h-11 w-full cursor-pointer items-center px-4 text-left hover:bg-chip">
@@ -165,13 +165,13 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
             </ul>
           )}
         </div>
-        <p className="ml-auto hidden text-xs text-dim md:block">
+        <p className="ml-auto hidden text-xs text-muted md:block">
           {concepts.length} concepts · {relationships.length} connections · dashed = not connected yet
         </p>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <section aria-label="Knowledge graph" className="min-h-0 flex-1 bg-[radial-gradient(circle_at_50%_45%,#151b27_0,#0d1017_70%)]">
+        <section aria-label="Knowledge graph" className="min-h-0 flex-1">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -190,7 +190,7 @@ function Graph({ concepts, relationships }: { concepts: GraphConcept[]; relation
         </section>
 
         {selected && (
-          <aside aria-label="Concept details" className="flex max-h-[45%] flex-none flex-col gap-4 overflow-y-auto bg-panel p-5 md:max-h-none md:w-[360px] md:p-6">
+          <aside aria-label="Concept details" className="flex max-h-[45%] flex-none flex-col gap-4 overflow-y-auto rounded-t-[24px] border border-b-0 border-accent bg-panel p-5 md:max-h-none md:w-[360px] md:rounded-none md:border-y-0 md:border-r-0 md:p-6">
             <div className="flex flex-col gap-2">
               <h2 className="display text-[32px] leading-[38px]">{selected.title}</h2>
               <p className="text-soft">{selected.shortDescription || "Quick capture · no description yet"}</p>

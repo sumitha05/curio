@@ -6,9 +6,10 @@ import { Logo } from "@/components/Logo";
 import { Button, Notice, Title, Txt } from "@/components/ui";
 import { ApiError, messageFor } from "@/lib/api";
 import { type Method, useSession } from "@/lib/session";
-import { color } from "@/lib/theme";
+import { useColor } from "@/lib/theme";
 
 export default function SignIn() {
+  const color = useColor();
   const { signIn } = useSession();
   const [busy, setBusy] = useState<Method | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,20 +27,20 @@ export default function SignIn() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, overflow: "hidden", backgroundColor: color.accent }}>
+    <SafeAreaView style={{ flex: 1, overflow: "hidden", backgroundColor: color.fill }}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "space-between", gap: 32, padding: 28, paddingTop: 48 }}>
         <View style={{ gap: 6 }}>
-          <Title size={76} style={{ color: color.onAccent }}>Curio</Title>
-          <Txt size={18} tone="onAccentSoft">Make curiosity visible, interconnected and reusable.</Txt>
+          <Title size={76} style={{ color: color.onFill }}>Curio</Title>
+          <Txt size={18} tone="onFillSoft">Make curiosity visible, interconnected and reusable.</Txt>
         </View>
         <View style={{ alignItems: "flex-end" }}>
-          <Logo size={260} color={color.onAccent} />
+          <Logo size={260} color={color.onFill} />
         </View>
         <View style={{ gap: 12 }}>
           {error && <Notice alert>{error}</Notice>}
-          <Button look="onAccent" title="Continue with Google" busy={busy === "google"} disabled={busy !== null} onPress={() => start("google")} />
-          <Button look="onAccentOutline" title="Continue with GitHub" busy={busy === "github"} disabled={busy !== null} onPress={() => start("github")} />
+          <Button look="onFill" title="Continue with Google" busy={busy === "google"} disabled={busy !== null} onPress={() => start("google")} />
+          <Button look="onFillOutline" title="Continue with GitHub" busy={busy === "github"} disabled={busy !== null} onPress={() => start("github")} />
         </View>
       </ScrollView>
     </SafeAreaView>

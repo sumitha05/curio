@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const SITE = process.env.EXPO_PUBLIC_SITE_URL ?? "https://curio-ashen-sigma.vercel.app";
 
@@ -89,9 +89,11 @@ export const imageSource = (id: string) => ({ uri: `${SITE}/api/v1/images/${id}`
 export function useApi<T>(path: string) {
   const [state, setState] = useState<{ path: string; data?: T; error?: unknown }>({ path });
   const latest = useRef(0);
+  const startedAt = useRef(0);
 
   const load = useCallback(async () => {
     const request = ++latest.current;
+    startedAt.current = Date.now();
     try {
       const data = await api<T>(path);
       if (request === latest.current) setState({ path, data });
@@ -100,15 +102,32 @@ export function useApi<T>(path: string) {
     }
   }, [path]);
 
+  // Load on opening too: right after sign-in, the first screen isn't told that it is in view.
+  useEffect(() => {
+    load();
+    return () => {
+      latest.current++;
+    };
+  }, [load]);
   useFocusEffect(
     useCallback(() => {
-      load();
-      return () => {
-        latest.current++;
-      };
+      if (Date.now() - startedAt.current > 1000) load();
     }, [load]),
   );
 
   const current = state.path === path;
   return { data: current ? state.data : undefined, error: current ? state.error : undefined, reload: load };
+}
+
+export type Release = { versionCode: number; version: string; notes: string; url: string; size: number };
+type AppInfo = { android: Release | null; googleClientId: string | null };
+
+/** The newest version of the app, and how to offer Google sign-in. */
+export async function getAppInfo(): Promise<AppInfo> {
+  try {
+    return await api<AppInfo>("/app");
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "offline") throw error;
+    return { android: null, googleClientId: null };
+  }
 }

@@ -1,4 +1,5 @@
 import { BottomNav, Sidebar } from "@/components/Nav";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { requireUserId } from "@/lib/user";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -7,6 +8,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-dvh">
       <Sidebar />
       <main className="min-w-0 flex-1 pb-(--bottom-nav) md:pb-0">{children}</main>
+      <ThemeToggle className="absolute top-3 right-3 z-20 flex size-11 justify-center rounded-full border border-line bg-panel md:hidden" />
       <BottomNav />
     </div>
   );

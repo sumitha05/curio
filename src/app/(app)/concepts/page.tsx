@@ -19,7 +19,7 @@ export default async function ConceptsPage({ searchParams }: PageProps<"/concept
           </p>
         </div>
         <form role="search" className="min-w-64 flex-1 md:max-w-sm">
-          <input name="q" type="search" defaultValue={q} aria-label="Search concepts" placeholder="Search concepts" className="field !min-h-11 !bg-panel" />
+          <input name="q" type="search" defaultValue={q} aria-label="Search concepts" placeholder="Search concepts" className="field !min-h-11" />
         </form>
         <Link href="/concepts/new" className="btn btn-outline">
           New concept
@@ -27,14 +27,14 @@ export default async function ConceptsPage({ searchParams }: PageProps<"/concept
       </div>
 
       {rows.length === 0 ? (
-        <div className="rounded-[14px] border border-dashed border-dash p-8 text-muted">
+        <div className="rounded-[18px] border border-dashed border-line p-8 text-muted">
           {q ? (
             <p>
-              Nothing matches. <Link href="/concepts" className="text-white underline">Clear the search</Link>
+              Nothing matches. <Link href="/concepts" className="text-accent underline">Clear the search</Link>
             </p>
           ) : (
             <p>
-              No concepts yet. <Link href="/capture" className="text-white underline">Capture the first thing you find</Link>
+              No concepts yet. <Link href="/capture" className="text-accent underline">Capture the first thing you find</Link>
             </p>
           )}
         </div>
@@ -42,9 +42,10 @@ export default async function ConceptsPage({ searchParams }: PageProps<"/concept
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-4">
           {rows.map((concept) => (
             <li key={concept.id}>
-              <Link href={`/concepts/${concept.id}`} className="flex h-full flex-col gap-2 rounded-[14px] bg-panel p-5 hover:bg-raised">
-                <span className="display text-[23px] leading-[29px]">{concept.title}</span>
-                <span className="text-muted">{concept.shortDescription || "Quick capture · add a description"}</span>
+              <Link href={`/concepts/${concept.id}`} className={`card flex h-full flex-col gap-2 p-5 ${concept.isMaster ? "bg-fill hover:opacity-90" : "hover:bg-raised"}`}>
+                <span className={`display text-[23px] leading-[29px] ${concept.isMaster ? "text-on-fill" : ""}`}>{concept.title}</span>
+                <span className={concept.isMaster ? "text-on-fill-soft" : "text-muted"}>{concept.shortDescription || "Quick capture · add a description"}</span>
+                {concept.isMaster && <span className="text-xs font-semibold text-on-fill">Master topic</span>}
               </Link>
             </li>
           ))}

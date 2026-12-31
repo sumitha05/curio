@@ -10,7 +10,7 @@ import { Button, Field, Label, Notice, Txt } from "@/components/ui";
 import { api, type ConceptMatch, messageFor, type Saved } from "@/lib/api";
 import { findTitle, readShare, repeatsTitle } from "@/lib/page-title";
 import { type Photo, uploadPhoto } from "@/lib/photos";
-import { color } from "@/lib/theme";
+import { useColor } from "@/lib/theme";
 
 const LINK = /^https?:\/\/\S+\.\S+$/i;
 
@@ -23,6 +23,7 @@ export default function Capture() {
 }
 
 function CaptureForm() {
+  const color = useColor();
   const router = useRouter();
   const params = useLocalSearchParams<{ from?: string; fromTitle?: string; shared?: string }>();
   const [draft, setDraft] = useState<Draft>(() => {

@@ -21,11 +21,11 @@ export default async function CapturePage({ searchParams }: PageProps<"/capture"
   }
   const name = typeof added === "string" ? added : typeof saved === "string" ? saved : null;
   return (
-    <div className="flex min-h-full items-center justify-center p-4 md:p-12">
-      <div className="flex w-full max-w-xl flex-col gap-5 rounded-[20px] bg-panel p-6 md:p-8">
+    <div className="flex min-h-full items-center justify-center p-4 pt-17 md:p-12">
+      <div className="flex w-full max-w-xl flex-col gap-5 card p-6 md:p-8">
         <h1 className="display text-[30px] leading-[38px]">Quick Capture</h1>
         {name && (
-          <p role="status" className="rounded-[4px] bg-raised px-4 py-3 text-soft">
+          <p role="status" className="notice">
             {added ? `Added to “${name}”.` : `Saved “${name}”.`} What’s next?
           </p>
         )}

@@ -22,7 +22,7 @@ export function ConceptFields({ values = {}, full }: { values?: Values; full: bo
       <TopicKind isMaster={values.isMaster} />
       <div className="flex flex-col gap-2">
         <label htmlFor="shortDescription" className="label">
-          Short note <span className="text-dim">· optional</span>
+          Short note <span className="text-muted">· optional</span>
         </label>
         <textarea id="shortDescription" name="shortDescription" rows={2} defaultValue={values.shortDescription} placeholder="What is it, in your own words?" className="field py-3" />
       </div>
@@ -30,7 +30,7 @@ export function ConceptFields({ values = {}, full }: { values?: Values; full: bo
         <>
           <div className="flex flex-col gap-2">
             <label htmlFor="detailedNotes" className="label">
-              Detailed notes <span className="text-dim">· optional</span>
+              Detailed notes <span className="text-muted">· optional</span>
             </label>
             <textarea id="detailedNotes" name="detailedNotes" rows={10} defaultValue={values.detailedNotes} className="field py-3 leading-6" />
           </div>

@@ -1,23 +1,58 @@
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The same colours as the phone app (mobile/src/lib/theme.tsx). */
+:root {
+  color-scheme: light;
+  --bg: #eae8e4;
+  --panel: #ffffff;
+  --raised: #e4e8f7;
+  --chip: #d5dcf3;
+  --line: #6f7fc4;
+  --accent: #2a42aa;
+  --fill: #2a42aa;
+  --on-fill: #ffffff;
+  --on-fill-soft: #d5dcf3;
+  --ink: #1c2d7c;
+  --soft: #33469f;
+  --muted: #4f5c97;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1024;
+  --panel: #151b3a;
+  --raised: #1e2650;
+  --chip: #2a3468;
+  --line: #5f72c8;
+  --accent: #a9b7ff;
+  --fill: #3550c8;
+  --on-fill: #ffffff;
+  --on-fill-soft: #dbe2fb;
+  --ink: #e9ecfb;
+  --soft: #c6cff5;
+  --muted: #a3add8;
+}
 
 @theme inline {
-  --color-bg: #0d1017;
-  --color-side: #11151d;
-  --color-panel: #141922;
-  --color-raised: #1b2230;
-  --color-chip: #262e3d;
-  --color-dash: #3a4558;
-  --color-ink: #e8eaf0;
-  --color-soft: #c5cbd6;
-  --color-muted: #a0a9b8;
-  --color-dim: #8590a3;
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-chip: var(--chip);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-fill: var(--fill);
+  --color-on-fill: var(--on-fill);
+  --color-on-fill-soft: var(--on-fill-soft);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-muted: var(--muted);
   --font-sans: "DM Sans Variable", system-ui, sans-serif;
   --font-display: "Bebas Neue", sans-serif;
 }
 
-/* Height of the phone tab bar, including the space around the home indicator. */
+/* Room for the floating phone tab bar, including the space around the home indicator. */
 :root {
-  --bottom-nav: calc(4rem + env(safe-area-inset-bottom, 0px));
+  --bottom-nav: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
 
 body {
@@ -27,38 +62,44 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[4px] px-4 text-sm font-semibold;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold;
   }
   .btn-primary {
-    @apply bg-white text-bg hover:bg-soft;
+    @apply bg-fill text-on-fill hover:opacity-90;
   }
   .btn-outline {
-    @apply border border-white text-white hover:bg-raised;
+    @apply border border-accent bg-panel text-accent hover:bg-raised;
   }
   .btn-secondary {
     @apply bg-raised text-ink hover:bg-chip;
   }
   .field {
-    @apply min-h-12 w-full rounded-[4px] bg-bg px-4 text-sm text-ink outline-none placeholder:text-dim focus:ring-2 focus:ring-white;
+    @apply min-h-12 w-full rounded-[14px] border border-line bg-panel px-4 text-sm text-ink outline-none placeholder:text-muted focus:border-accent focus:ring-1 focus:ring-accent;
+  }
+  .card {
+    @apply rounded-[18px] border border-accent bg-panel;
+  }
+  .notice {
+    @apply rounded-[14px] bg-chip px-4 py-3 text-ink;
   }
   .label {
     @apply text-sm text-soft;
   }
   .eyebrow {
-    @apply text-xs font-semibold tracking-[0.08em] text-dim uppercase;
+    @apply text-xs font-semibold tracking-[0.08em] text-muted uppercase;
   }
   .display {
-    @apply font-display tracking-[0.03em] font-normal;
+    @apply font-display text-accent tracking-[0.03em] font-normal;
   }
 }
 
 .react-flow {
   --xy-background-color-default: transparent;
-  --xy-controls-button-background-color-default: #141922;
-  --xy-controls-button-background-color-hover-default: #262e3d;
-  --xy-controls-button-color-default: #e8eaf0;
-  --xy-controls-button-color-hover-default: #ffffff;
-  --xy-controls-button-border-color-default: #141922;
+  --xy-controls-button-background-color-default: var(--panel);
+  --xy-controls-button-background-color-hover-default: var(--raised);
+  --xy-controls-button-color-default: var(--accent);
+  --xy-controls-button-color-hover-default: var(--accent);
+  --xy-controls-button-border-color-default: var(--line);
   --xy-controls-box-shadow-default: none;
 }
 .react-flow__controls-button {

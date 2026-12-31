@@ -48,7 +48,7 @@ export function ConceptImages({ conceptId, conceptTitle, images }: { conceptId: 
     <section className="flex flex-col gap-3">
       <h2 className="eyebrow">Images</h2>
       {error && (
-        <p role="alert" className="rounded-[4px] bg-raised px-4 py-3 text-white">
+        <p role="alert" className="notice">
           {error}
         </p>
       )}
@@ -61,7 +61,7 @@ export function ConceptImages({ conceptId, conceptTitle, images }: { conceptId: 
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/images/${image.id}`} alt={`${conceptTitle}, image ${index + 1}`} loading="lazy" className="aspect-square w-full rounded-[10px] bg-panel object-cover" />
               </a>
-              <button type="button" disabled={busy} onClick={() => confirm("Remove this image?") && start(() => deleteImage(image.id, conceptId))} className="min-h-11 cursor-pointer text-left text-muted hover:text-white">
+              <button type="button" disabled={busy} onClick={() => confirm("Remove this image?") && start(() => deleteImage(image.id, conceptId))} className="min-h-11 cursor-pointer text-left text-muted hover:text-accent">
                 Remove
               </button>
             </li>

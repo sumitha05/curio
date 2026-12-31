@@ -1,24 +1,44 @@
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { UpdatePrompt } from "@/components/UpdatePrompt";
 import { SessionProvider, useSession } from "@/lib/session";
-import { color } from "@/lib/theme";
+import { UpdateProvider } from "@/lib/update";
+import { ThemeProvider, useColor, useTheme } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   return (
+    <ThemeProvider>
+      <Root />
+    </ThemeProvider>
+  );
+}
+
+function Root() {
+  const color = useColor();
+  const { scheme } = useTheme();
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(color.bg).catch(() => {});
+  }, [color]);
+  return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: color.bg }}>
-      <SessionProvider>
-        <StatusBar style="dark" />
-        <Screens />
-      </SessionProvider>
+      <UpdateProvider>
+        <SessionProvider>
+          <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+          <Screens />
+          <UpdatePrompt />
+        </SessionProvider>
+      </UpdateProvider>
     </GestureHandlerRootView>
   );
 }
 
 function Screens() {
+  const color = useColor();
   const { session, loading } = useSession();
   useEffect(() => {
     if (!loading) SplashScreen.hide();

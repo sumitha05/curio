@@ -9,7 +9,7 @@ import { StackScreen } from "@/components/Screen";
 import { Button, Empty, Eyebrow, Field, Label, Loading, Notice, Txt } from "@/components/ui";
 import { api, type ConceptDetail, type ConceptEdit, type ConceptStatus, type Connection, imageSource, messageFor, useApi } from "@/lib/api";
 import { type Photo, uploadPhoto } from "@/lib/photos";
-import { card, color } from "@/lib/theme";
+import { useCard, useColor } from "@/lib/theme";
 
 const STATUSES: { value: ConceptStatus; label: string }[] = [
   { value: "unverified", label: "Unverified" },
@@ -42,6 +42,7 @@ function useAction() {
 }
 
 export default function Concept() {
+  const card = useCard();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { data, error, reload } = useApi<ConceptDetail>(`/concepts/${id}`);
@@ -175,6 +176,7 @@ function ConceptForm({ id, saved, onSaved }: { id: string; saved: ConceptEdit; o
 }
 
 function ConnectionCard({ connection, onChanged }: { connection: Connection; onChanged: () => Promise<void> }) {
+  const card = useCard();
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [type, setType] = useState(connection.type);
@@ -214,6 +216,8 @@ function ConnectionCard({ connection, onChanged }: { connection: Connection; onC
 }
 
 function NewConnection({ id, title, types, onAdded }: { id: string; title: string; types: string[]; onAdded: () => Promise<void> }) {
+  const card = useCard();
+  const color = useColor();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState("");
   const [target, setTarget] = useState<{ id: string; title: string } | null>(null);
@@ -239,8 +243,8 @@ function NewConnection({ id, title, types, onAdded }: { id: string; title: strin
         <Field accessibilityLabel="Relationship" placeholder="Pick one, or type your own" value={type} onChangeText={setType} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {types.map((option) => (
-            <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === type }} onPress={() => setType(option)} hitSlop={4} style={{ minHeight: 40, justifyContent: "center", borderRadius: 20, paddingHorizontal: 14, backgroundColor: option === type ? color.accent : color.raised }}>
-              <Txt size={13} tone={option === type ? "onAccent" : "soft"}>{option}</Txt>
+            <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === type }} onPress={() => setType(option)} hitSlop={4} style={{ minHeight: 40, justifyContent: "center", borderRadius: 20, paddingHorizontal: 14, backgroundColor: option === type ? color.fill : color.raised }}>
+              <Txt size={13} tone={option === type ? "onFill" : "soft"}>{option}</Txt>
             </Pressable>
           ))}
         </View>

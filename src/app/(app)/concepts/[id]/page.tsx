@@ -18,11 +18,11 @@ export default async function ConceptPage({ params, searchParams }: PageProps<"/
 
   return (
     <div className="flex max-w-2xl flex-col gap-6 p-6 md:p-8">
-      <Link href="/concepts" className="text-muted hover:text-white">
+      <Link href="/concepts" className="text-muted hover:text-accent">
         ← Concepts
       </Link>
       {(saved || added) && (
-        <p role="status" className="rounded-[4px] bg-raised px-4 py-3 text-soft">
+        <p role="status" className="notice">
           {added ? "This concept already existed, so your note was added to it." : "Saved."}
         </p>
       )}
@@ -49,11 +49,11 @@ export default async function ConceptPage({ params, searchParams }: PageProps<"/
       <section className="flex flex-col gap-2">
         <h2 className="eyebrow">Sources</h2>
         {sources.length === 0 ? (
-          <p className="rounded-[14px] border border-dashed border-dash p-4 text-muted">No sources linked yet.</p>
+          <p className="rounded-[18px] border border-dashed border-line p-4 text-muted">No sources linked yet.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {sources.map((source) => (
-              <li key={source.id} className="rounded-[10px] bg-panel p-3">
+              <li key={source.id} className="card p-3">
                 {source.url ? (
                   <a href={source.url} target="_blank" rel="noreferrer" className="underline">
                     {source.title}

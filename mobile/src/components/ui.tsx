@@ -1,15 +1,17 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
-import { ActivityIndicator, Pressable, type StyleProp, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, type StyleProp, Text, TextInput, View, type ViewStyle, StyleSheet } from "react-native";
 import { messageFor } from "@/lib/api";
-import { color, font } from "@/lib/theme";
+import { makeStyles, font, useColor, useTheme } from "@/lib/theme";
 
-type Tone = "ink" | "soft" | "muted" | "accent" | "onAccent" | "onAccentSoft";
+type Tone = "ink" | "soft" | "muted" | "accent" | "fill" | "onFill" | "onFillSoft";
 
 export function Txt({ bold, size = 15, tone = "ink", style, ...props }: ComponentProps<typeof Text> & { bold?: boolean; size?: number; tone?: Tone }) {
+  const color = useColor();
   return <Text {...props} style={[{ fontFamily: bold ? font.bold : font.body, fontSize: size, lineHeight: Math.round(size * 1.4), color: color[tone] }, style]} />;
 }
 
 export function Title({ size = 34, style, ...props }: ComponentProps<typeof Text> & { size?: number }) {
+  const color = useColor();
   return <Text accessibilityRole="header" {...props} style={[{ fontFamily: font.display, fontSize: size, lineHeight: Math.round(size * 1.2), letterSpacing: 0.8, color: color.accent }, style]} />;
 }
 
@@ -30,18 +32,24 @@ export function Eyebrow({ children }: { children: string }) {
   );
 }
 
-const LOOKS = {
-  primary: { box: { backgroundColor: color.accent }, tone: "onAccent" },
-  secondary: { box: { backgroundColor: color.raised }, tone: "ink" },
-  outline: { box: { borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel }, tone: "accent" },
-  quiet: { box: { paddingHorizontal: 0 }, tone: "muted" },
-  // For buttons on a blue background.
-  onAccent: { box: { backgroundColor: color.onAccent }, tone: "accent" },
-  onAccentOutline: { box: { borderWidth: 1, borderColor: color.onAccent }, tone: "onAccent" },
-} as const;
+const useLooks = makeStyles((color) =>
+  StyleSheet.create({
+    primary: { backgroundColor: color.fill },
+    secondary: { backgroundColor: color.raised },
+    outline: { borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
+    quiet: { paddingHorizontal: 0 },
+    // For buttons on a blue background.
+    onFill: { backgroundColor: color.onFill },
+    onFillOutline: { borderWidth: 1, borderColor: color.onFill },
+  }),
+);
+const TONES = { primary: "onFill", secondary: "ink", outline: "accent", quiet: "muted", onFill: "fill", onFillOutline: "onFill" } as const;
 
-export function Button({ title, look = "secondary", busy, disabled, onPress, style }: { title: string; look?: keyof typeof LOOKS; busy?: boolean; disabled?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
-  const { box, tone } = LOOKS[look];
+export function Button({ title, look = "secondary", busy, disabled, onPress, style }: { title: string; look?: keyof typeof TONES; busy?: boolean; disabled?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+  const color = useColor();
+  const styles = useStyles();
+  const box = useLooks()[look];
+  const tone = TONES[look];
   const off = disabled || busy;
   return (
     <Pressable
@@ -57,12 +65,15 @@ export function Button({ title, look = "secondary", busy, disabled, onPress, sty
 }
 
 export function Field({ style, large, onFocus, onBlur, ...props }: ComponentProps<typeof TextInput> & { large?: boolean }) {
+  const color = useColor();
+  const { scheme } = useTheme();
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
   return (
     <TextInput
       placeholderTextColor={color.muted}
       selectionColor={color.line}
-      keyboardAppearance="light"
+      keyboardAppearance={scheme}
       {...props}
       onFocus={(event) => {
         setFocused(true);
@@ -78,6 +89,7 @@ export function Field({ style, large, onFocus, onBlur, ...props }: ComponentProp
 }
 
 export function Notice({ children, alert }: { children: ReactNode; alert?: boolean }) {
+  const styles = useStyles();
   return (
     <View accessibilityLiveRegion={alert ? "assertive" : "polite"} style={styles.notice}>
       <Txt bold={alert} tone={alert ? "ink" : "soft"}>{children}</Txt>
@@ -86,6 +98,7 @@ export function Notice({ children, alert }: { children: ReactNode; alert?: boole
 }
 
 export function Empty({ children }: { children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.empty}>
       <Txt tone="muted">{children}</Txt>
@@ -95,6 +108,8 @@ export function Empty({ children }: { children: ReactNode }) {
 
 /** Shown until data arrives: a spinner, or what went wrong with a way to retry. */
 export function Loading({ error, retry }: { error?: unknown; retry: () => void }) {
+  const color = useColor();
+  const styles = useStyles();
   if (!error) return <ActivityIndicator color={color.muted} style={{ padding: 40 }} />;
   return (
     <View style={[styles.empty, { gap: 14 }]}>
@@ -104,10 +119,12 @@ export function Loading({ error, retry }: { error?: unknown; retry: () => void }
   );
 }
 
-const styles = StyleSheet.create({
-  button: { minHeight: 50, borderRadius: 25, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
-  field: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: color.panel, paddingHorizontal: 16, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: color.ink },
-  multiline: { minHeight: 76, textAlignVertical: "top" },
-  notice: { borderRadius: 14, backgroundColor: color.chip, paddingHorizontal: 16, paddingVertical: 12 },
-  empty: { borderRadius: 18, borderWidth: 1, borderStyle: "dashed", borderColor: color.line, padding: 20 },
-});
+const useStyles = makeStyles((color) =>
+  StyleSheet.create({
+    button: { minHeight: 50, borderRadius: 25, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
+    field: { minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: color.panel, paddingHorizontal: 16, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: color.ink },
+    multiline: { minHeight: 76, textAlignVertical: "top" },
+    notice: { borderRadius: 14, backgroundColor: color.chip, paddingHorizontal: 16, paddingVertical: 12 },
+    empty: { borderRadius: 18, borderWidth: 1, borderStyle: "dashed", borderColor: color.line, padding: 20 },
+  }),
+);

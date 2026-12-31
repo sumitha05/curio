@@ -9,13 +9,14 @@ import { MatchList } from "@/components/ConceptPicker";
 import { Button, Empty, Eyebrow, Field, Loading, Notice, Title, Txt } from "@/components/ui";
 import { type Graph, type GraphNode, messageFor, useApi } from "@/lib/api";
 import { useTabBarSpace } from "@/lib/tab-bar";
-import { color } from "@/lib/theme";
+import { makeStyles, useColor } from "@/lib/theme";
 
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2.5;
 const EDGE = 40; // room around the outermost concepts
 
 export default function Universe() {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { data, error, reload } = useApi<Graph>("/universe");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -64,6 +65,8 @@ export default function Universe() {
 }
 
 function GraphCanvas({ graph, selectedId, focus, onSelect }: { graph: Graph; selectedId: string | null; focus: { id: string } | null; onSelect: (id: string | null) => void }) {
+  const color = useColor();
+  const styles = useStyles();
   const [view, setView] = useState({ width: 0, height: 0 });
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -162,7 +165,7 @@ function GraphCanvas({ graph, selectedId, focus, onSelect }: { graph: Graph; sel
                 onPress={() => onSelect(node.id)}
                 style={[styles.node, { left: node.x, top: node.y, width: node.width, height: node.height }, !linked && styles.loose, active && styles.active]}
               >
-                <Txt bold={active} size={14} tone={active ? "onAccent" : linked ? "ink" : "muted"} numberOfLines={1} allowFontScaling={false}>
+                <Txt bold={active} size={14} tone={active ? "onFill" : linked ? "ink" : "muted"} numberOfLines={1} allowFontScaling={false}>
                   {node.title}
                 </Txt>
               </Pressable>
@@ -175,6 +178,8 @@ function GraphCanvas({ graph, selectedId, focus, onSelect }: { graph: Graph; sel
 }
 
 function Details({ graph, selected, onGo, onClose }: { graph: Graph; selected: GraphNode; onGo: (id: string) => void; onClose: () => void }) {
+  const color = useColor();
+  const styles = useStyles();
   const router = useRouter();
   const tabBarSpace = useTabBarSpace();
   const titles = new Map(graph.concepts.map((c) => [c.id, c.title]));
@@ -206,10 +211,12 @@ function Details({ graph, selected, onGo, onClose }: { graph: Graph; selected: G
   );
 }
 
-const styles = StyleSheet.create({
-  matches: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4 },
-  node: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 10, borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
-  loose: { backgroundColor: color.bg, borderStyle: "dashed", borderColor: color.line },
-  active: { backgroundColor: color.accent, borderStyle: "solid", borderColor: color.accent },
-  details: { maxHeight: "58%", borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: color.panel, borderWidth: 1, borderBottomWidth: 0, borderColor: color.accent },
-});
+const useStyles = makeStyles((color) =>
+  StyleSheet.create({
+    matches: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4 },
+    node: { position: "absolute", alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 10, borderWidth: 1, borderColor: color.accent, backgroundColor: color.panel },
+    loose: { backgroundColor: color.bg, borderStyle: "dashed", borderColor: color.line },
+    active: { backgroundColor: color.fill, borderStyle: "solid", borderColor: color.accent },
+    details: { maxHeight: "58%", borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: color.panel, borderWidth: 1, borderBottomWidth: 0, borderColor: color.accent },
+  }),
+);

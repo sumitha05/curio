@@ -1,9 +1,11 @@
+import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import * as Crypto from "expo-crypto";
 import { Image } from "expo-image";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useState } from "react";
-import { api, setApiSession, SITE } from "@/lib/api";
+import { Platform } from "react-native";
+import { api, getAppInfo, setApiSession, SITE } from "@/lib/api";
 
 const KEY = "curio-session";
 const REDIRECT = "curio://signed-in";
@@ -14,7 +16,7 @@ export type Method = "google" | "github";
 const base64url = (value: string) => value.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 /**
- * Signs in with the phone's browser, since Google does not allow it inside an app.
+ * Signs in with the phone's browser.
  * The browser returns a short-lived code, which only works together with `verifier`.
  */
 async function signInWithBrowser(method: Method): Promise<Session | null> {
@@ -27,6 +29,24 @@ async function signInWithBrowser(method: Method): Promise<Session | null> {
   const code = new URL(result.url).searchParams.get("code");
   if (!code) return null;
   return api<Session>("/token", "POST", { code, verifier });
+}
+
+/** Google's own account picker, or "unavailable" when the browser has to be used instead. */
+async function signInWithGoogle(): Promise<Session | null | "unavailable"> {
+  const { googleClientId } = await getAppInfo();
+  if (!googleClientId || Platform.OS !== "android") return "unavailable";
+  let idToken: string | null;
+  try {
+    GoogleSignin.configure({ webClientId: googleClientId });
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: false });
+    await GoogleSignin.signOut(); // always ask which account to use
+    const result = await GoogleSignin.signIn();
+    if (result.type === "cancelled") return null;
+    idToken = result.data.idToken;
+  } catch {
+    return "unavailable"; // no Play services, or this build isn't registered with Google
+  }
+  return idToken ? api<Session>("/token/google", "POST", { idToken }) : "unavailable";
 }
 
 type Value = { session: Session | null; loading: boolean; signIn: (method: Method) => Promise<void>; signOut: () => void };
@@ -45,6 +65,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const signOut = useCallback(() => {
     setApiSession(null, () => {});
     setSession(null);
+    GoogleSignin.signOut().catch(() => {});
     SecureStore.deleteItemAsync(KEY).catch(() => {});
     // Saved pictures shouldn't stay on the phone for the next person.
     Image.clearDiskCache().catch(() => {});
@@ -70,7 +91,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   const signIn = useCallback(
     async (method: Method) => {
-      const next = await signInWithBrowser(method);
+      let next = method === "google" ? await signInWithGoogle() : "unavailable";
+      if (next === "unavailable") next = await signInWithBrowser(method);
       if (!next) return;
       await SecureStore.setItemAsync(KEY, JSON.stringify(next));
       start(next);

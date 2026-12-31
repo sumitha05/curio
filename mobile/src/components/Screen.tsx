@@ -3,10 +3,11 @@ import { ArrowLeft, X } from "lucide-react-native";
 import type { ReactNode, Ref } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color } from "@/lib/theme";
+import { useColor } from "@/lib/theme";
 import { Title } from "./ui";
 
 export function IconButton({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  const color = useColor();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: pressed ? color.chip : "transparent" })}>
       {children}
@@ -16,6 +17,7 @@ export function IconButton({ label, onPress, children }: { label: string; onPres
 
 /** A screen opened over the tabs: a header with a way back, and a scrolling form. */
 export function StackScreen({ title, close, children, ref }: { title: string; close?: boolean; children: ReactNode; ref?: Ref<ScrollViewInstance> }) {
+  const color = useColor();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const Icon = close ? X : ArrowLeft;

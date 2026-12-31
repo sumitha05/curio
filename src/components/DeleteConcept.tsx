@@ -10,7 +10,7 @@ export function DeleteConcept({ title, action }: { title: string; action: () => 
         }
       }}
     >
-      <button type="submit" className="btn text-muted hover:text-white">
+      <button type="submit" className="btn text-muted hover:text-accent">
         Delete concept
       </button>
     </form>

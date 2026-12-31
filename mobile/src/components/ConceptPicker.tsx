@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View, StyleSheet } from "react-native";
 import { api, type ConceptMatch } from "@/lib/api";
-import { color } from "@/lib/theme";
+import { makeStyles, useColor } from "@/lib/theme";
 import { Field, Txt } from "./ui";
 
 /** Saved concepts whose title contains the query, a moment after typing stops. */
@@ -26,6 +26,8 @@ export function useMatches(query: string, excludeId?: string) {
 }
 
 export function MatchList({ matches, onPick }: { matches: ConceptMatch[]; onPick: (match: ConceptMatch) => void }) {
+  const color = useColor();
+  const styles = useStyles();
   return (
     <View style={styles.list}>
       {matches.map((match) => (
@@ -43,6 +45,8 @@ export function MatchList({ matches, onPick }: { matches: ConceptMatch[]; onPick
 }
 
 export function Picked({ title, onChange, large }: { title: ReactNode; onChange: () => void; large?: boolean }) {
+  const color = useColor();
+  const styles = useStyles();
   return (
     <View style={[styles.picked, large && { minHeight: 56, borderColor: color.accent }]}>
       <Txt bold size={large ? 19 : 15} numberOfLines={1} style={{ flex: 1 }}>
@@ -84,8 +88,10 @@ export function ConceptPicker({ value, onChange, excludeId, label }: { value: Va
   );
 }
 
-const styles = StyleSheet.create({
-  list: { borderRadius: 14, borderWidth: 1, borderColor: color.line, overflow: "hidden", backgroundColor: color.panel },
-  match: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 8 },
-  picked: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: color.raised, paddingHorizontal: 14 },
-});
+const useStyles = makeStyles((color) =>
+  StyleSheet.create({
+    list: { borderRadius: 14, borderWidth: 1, borderColor: color.line, overflow: "hidden", backgroundColor: color.panel },
+    match: { minHeight: 48, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 8 },
+    picked: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: color.raised, paddingHorizontal: 14 },
+  }),
+);
