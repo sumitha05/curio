@@ -5,6 +5,7 @@ import { Pressable, useWindowDimensions, View, StyleSheet } from "react-native";
 import Animated, { interpolate, type SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnUI } from "react-native-worklets";
+import { OfflineLabel } from "@/components/OfflineLabel";
 import { Txt } from "@/components/ui";
 import { SYNAPSE } from "@/lib/features";
 import { TAB_GLIDE } from "@/lib/motion";
@@ -82,6 +83,7 @@ function TabsContent({ state, descriptors, actions, emitter, preload }: Props) {
           </Scene>
         );
       })}
+      <OfflineLabel />
       <TabBar
         index={index}
         position={position}

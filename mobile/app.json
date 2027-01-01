@@ -3,18 +3,21 @@
     "name": "Curio",
     "slug": "curio",
     "scheme": "curio",
-    "version": "0.8.1",
+    "version": "0.9.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0d1017",
     "ios": {
       "bundleIdentifier": "app.curio.mobile",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryAddUsageDescription": "Curio saves a note you made into a picture to your photos."
+      }
     },
     "android": {
       "package": "app.curio.mobile",
-      "versionCode": 13,
+      "versionCode": 14,
       "adaptiveIcon": {
         "backgroundColor": "#2a42aa",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -111,7 +114,8 @@
         }
       ],
       "./plugins/release-signing",
-      "./plugins/ios-transitions"
+      "./plugins/ios-transitions",
+      "./plugins/ios-run-release"
     ],
     "experiments": {
       "typedRoutes": true

@@ -21,6 +21,9 @@ export async function POST(request: NextRequest) {
       tags: list(body, "tags") ?? [],
       sourceUrl: str(body, "sourceUrl"),
       fromConceptId: str(body, "fromConceptId"),
+      newId: str(body, "newId"),
+      noteId: str(body, "noteId"),
+      at: str(body, "at"),
       sameName: sameName === "new" || sameName === "ask" ? sameName : "merge",
     });
     return saved ? Response.json(saved) : fail("title", 400);

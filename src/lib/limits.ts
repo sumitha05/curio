@@ -15,10 +15,10 @@ export class LimitError extends Error {
   }
 }
 
-/** Stops someone, or a script with their sign-in, from adding hundreds of things at once. */
+/** Stops someone, or a script with their sign-in, from adding hundreds of things at once. What was made offline says itself when it was created, so this goes by when it was last written. */
 export async function checkPace(userId: string, table: typeof concepts | typeof notes) {
   const db = await getDb();
-  const [recent] = await db.select({ total: count() }).from(table).where(and(eq(table.userId, userId), gt(table.createdAt, new Date(Date.now() - 60 * 60 * 1000))));
+  const [recent] = await db.select({ total: count() }).from(table).where(and(eq(table.userId, userId), gt(table.updatedAt, new Date(Date.now() - 60 * 60 * 1000))));
   if (recent.total >= AN_HOUR) throw new LimitError("too-fast");
 }
 

@@ -7,6 +7,7 @@ import { Row } from "@/components/People";
 import { StackScreen } from "@/components/Screen";
 import { Button, Heading, Notice, Txt } from "@/components/ui";
 import { api, type AppInfo, SITE, useApi } from "@/lib/api";
+import { useOffline } from "@/lib/offline";
 import { useRevision } from "@/lib/revision";
 import { useSession } from "@/lib/session";
 import { type Look, useColor, useTheme } from "@/lib/theme";
@@ -37,6 +38,7 @@ export default function Settings() {
   const { look, choose } = useTheme();
   const { check, checking, message } = useUpdate();
   const { revision, on, hour, blocked, change } = useRevision();
+  const { waiting } = useOffline();
   const remove = useAction();
   const email = useApi<AppInfo>("/app").data?.contactEmail;
 
@@ -50,6 +52,13 @@ export default function Settings() {
           if (await remove.run(() => api("/me", "DELETE"))) signOut();
         },
       },
+    ]);
+  }
+  function leave() {
+    if (waiting === 0) return signOut();
+    Alert.alert("Sign out and lose what wasn’t sent?", "Some of your changes are only on this phone. Connect to the internet first to keep them.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Sign out", style: "destructive", onPress: signOut },
     ]);
   }
   const missing = revision ? revision.needed - revision.masters : 0;
@@ -99,7 +108,7 @@ export default function Settings() {
           <Row icon={<ShieldCheck color={color.accent} size={22} />} title="Privacy policy" end={<ChevronRight color={color.muted} size={20} />} onPress={() => Linking.openURL(`${SITE}/privacy`)} />
           {email && <Row icon={<MessageCircle color={color.accent} size={22} />} title={HELLO} end={<ChevronRight color={color.muted} size={20} />} onPress={() => write(email)} />}
           {remove.error && <Notice alert>{remove.error}</Notice>}
-          <Button title="Sign out" onPress={signOut} />
+          <Button title="Sign out" onPress={leave} />
           <Button look="quiet" title="Delete account" busy={remove.busy} onPress={confirmDelete} />
         </View>
       </View>

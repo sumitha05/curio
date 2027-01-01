@@ -2,6 +2,7 @@ import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { UpdatePrompt } from "@/components/UpdatePrompt";
 import { SYNAPSE } from "@/lib/features";
@@ -49,24 +50,29 @@ function Root() {
 
 function Screens() {
   const color = useColor();
+  const { scheme } = useTheme();
   const { session, loading } = useSession();
   useEffect(() => {
     if (!loading) SplashScreen.hide();
   }, [loading]);
   if (loading) return null; // the splash screen is still up
 
+  // On an iPhone each screen decides how the clock at the top looks. Android follows <StatusBar>.
+  const clock = (style: "light" | "dark") => (Platform.OS === "ios" ? { statusBarStyle: style } : {});
+  // A sheet that isn't full height floats on an iPhone, with a gap around it. Full height reaches from edge to edge.
+  const high = (part: number) => [Platform.OS === "ios" ? 1 : part];
   return (
-    <Stack screenOptions={{ headerShown: false, animation: "ios_from_right", contentStyle: { backgroundColor: color.bg } }}>
+    <Stack screenOptions={{ ...clock(scheme === "dark" ? "light" : "dark"), headerShown: false, animation: "ios_from_right", contentStyle: { backgroundColor: color.bg } }}>
       <Stack.Protected guard={!!session} redirectTo="sign-in">
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
-        <Stack.Screen name="capture" options={{ presentation: "formSheet", sheetAllowedDetents: [0.94], sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
+        <Stack.Screen name="capture" options={{ presentation: "formSheet", sheetAllowedDetents: high(0.94), sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
         <Stack.Screen name="concept/[id]" />
-        <Stack.Screen name="cover" options={{ presentation: "formSheet", sheetAllowedDetents: [0.7], sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
+        <Stack.Screen name="cover" options={{ presentation: "formSheet", sheetAllowedDetents: high(0.7), sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
         <Stack.Screen name="note" />
         <Stack.Screen name="revise/[id]" />
         {SIGNED_IN_ONLY.map((name) => (
-          <Stack.Screen key={name} name={name} />
+          <Stack.Screen key={name} name={name} options={name === "recap/[period]" ? clock("light") : undefined} />
         ))}
       </Stack.Protected>
       <Stack.Protected guard={!!session && SYNAPSE} redirectTo="(tabs)">

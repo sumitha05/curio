@@ -117,6 +117,8 @@ export function createBrain(gl: WebGLRenderingContext) {
   let tiltSpeed = 0;
   let held = false;
   let aim: number | null = null; // the turn it is on its way to
+  let pace = 200; // how gently it gets there, in milliseconds
+  let drift = 0; // how fast it is turning by itself
   let moved = [0, 0]; // by hand since the last step
   let ripple = 1; // from 0 to 1 while a touch spreads
   let touched: ArrayLike<number> = [0, 0, 0];
@@ -135,9 +137,9 @@ export function createBrain(gl: WebGLRenderingContext) {
       held = false;
     },
     /** Turns by itself until it faces a certain way, the shortest way around. */
-    face(to: number, atOnce: boolean) {
-      turnSpeed = 0;
-      if (atOnce) [turn, tilt] = [to, REST_TILT];
+    face(to: number, atOnce: boolean, gently = 200) {
+      pace = gently;
+      if (atOnce) [turn, tilt, turnSpeed, aim] = [to, REST_TILT, 0, null];
       else aim = turn + Math.atan2(Math.sin(to - turn), Math.cos(to - turn));
     },
     pose: () => ({ turn, tilt }),
@@ -171,13 +173,21 @@ export function createBrain(gl: WebGLRenderingContext) {
         tilt += moved[1];
       } else {
         const slowing = Math.exp(-time / 420);
-        turn += (turnSpeed + (turning && aim === null ? REST_SPEED : 0)) * time;
+        drift += ((turning && aim === null ? REST_SPEED : 0) - drift) * (1 - Math.exp(-time / 500));
+        turn += drift * time;
         tilt += tiltSpeed * time + (REST_TILT - tilt) * (1 - Math.exp(-time / (aim === null ? 1600 : 220)));
         if (aim !== null) {
-          turn += (aim - turn) * (1 - Math.exp(-time / 220));
-          if (Math.abs(aim - turn) < 0.001 && Math.abs(REST_TILT - tilt) < 0.002) aim = null;
+          // Like a soft spring: it starts slowly, and settles without going too far.
+          const left = turn - aim;
+          const pull = turnSpeed + left / pace;
+          const fading = Math.exp(-time / pace);
+          turn = aim + (left + pull * time) * fading;
+          turnSpeed = (turnSpeed - (pull * time) / pace) * fading;
+          if (Math.abs(aim - turn) < 0.001 && Math.abs(turnSpeed) < 1e-5 && Math.abs(REST_TILT - tilt) < 0.002) aim = null;
+        } else {
+          turn += turnSpeed * time;
+          turnSpeed *= slowing;
         }
-        turnSpeed *= slowing;
         tiltSpeed *= slowing;
       }
       moved = [0, 0];

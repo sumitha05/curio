@@ -5,7 +5,9 @@ import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
-import { api, getAppInfo, setApiSession, SITE } from "@/lib/api";
+import { api, getAppInfo, SITE } from "@/lib/api";
+import { closeOffline, forgetOffline, openOffline } from "@/lib/offline";
+import { setApiSession } from "@/lib/request";
 
 const KEY = "curio-session";
 const REDIRECT = "curio://signed-in";
@@ -62,7 +64,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const signOut = useCallback(() => {
+  const end = useCallback(() => {
     setApiSession(null, () => {});
     setSession(null);
     GoogleSignin.signOut().catch(() => {});
@@ -71,13 +73,23 @@ export function SessionProvider({ children }: PropsWithChildren) {
     Image.clearDiskCache().catch(() => {});
     Image.clearMemoryCache().catch(() => {});
   }, []);
+  const signOut = useCallback(() => {
+    forgetOffline();
+    end();
+  }, [end]);
+  // Curio ended it, for example after half a year. What wasn’t sent yet waits for the same person to sign in again.
+  const expired = useCallback(() => {
+    closeOffline();
+    end();
+  }, [end]);
 
   const start = useCallback(
     (next: Session) => {
-      setApiSession(next.token, signOut);
+      setApiSession(next.token, expired);
+      openOffline(next.email);
       setSession(next);
     },
-    [signOut],
+    [expired],
   );
 
   useEffect(() => {

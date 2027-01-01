@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Check } from "lucide-react-native";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Cover } from "@/components/Dots";
 import { PHOTO_BUTTONS, usePhotoPicker } from "@/components/Photos";
@@ -23,7 +23,9 @@ export default function CoverPicker() {
   const { concept: id } = useLocalSearchParams<{ concept: string }>();
   const { data, error, reload } = useApi<ConceptDetail>(`/concepts/${id}`);
   const { busy, error: failed, run } = useAction();
-  const width = Math.floor((useWindowDimensions().width - 40 - 2 * GAP) / 3);
+  const window = useWindowDimensions().width;
+  const [room, setRoom] = useState(window - 40); // on an iPad the sheet is narrower than the screen
+  const width = Math.floor((room - 2 * GAP) / 3);
 
   async function use(change: () => Promise<unknown>) {
     if (busy || !(await run(change))) return;
@@ -69,7 +71,7 @@ export default function CoverPicker() {
   return (
     <StackScreen title="Header image" sheet>
       {(failed || problem) && <Notice alert>{failed ?? problem}</Notice>}
-      <View style={{ flexDirection: "row", gap: GAP }}>
+      <View onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.width)} style={{ flexDirection: "row", gap: GAP }}>
         {PHOTO_BUTTONS.map(({ from, label, Icon }) => (
           <Pressable key={from} accessibilityRole="button" accessibilityLabel={label} disabled={busy} onPress={() => add(from)} style={({ pressed }) => ({ flex: 1, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, borderRadius: 26, backgroundColor: color.tint, opacity: pressed || busy ? 0.6 : 1 })}>
             <Icon color={color.accent} size={20} />

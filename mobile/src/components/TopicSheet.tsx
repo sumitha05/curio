@@ -8,6 +8,7 @@ import Animated, { FadeIn, scrollTo, useAnimatedRef, useAnimatedScrollHandler, u
 import { scheduleOnRN } from "react-native-worklets";
 import { api, type Graph, type GraphNode, imageSource, messageFor } from "@/lib/api";
 import { iosSpring } from "@/lib/motion";
+import { useOffline } from "@/lib/offline";
 import { useRevision } from "@/lib/revision";
 import { useTabBarSpace } from "@/lib/tab-bar";
 import { makeStyles, useColor } from "@/lib/theme";
@@ -121,6 +122,8 @@ function Topic({ graph, topic, onGo, onStarted, onClose, visiting }: { visiting:
   const styles = useStyles();
   const router = useRouter();
   const tabBarSpace = useTabBarSpace();
+  const { offline, waiting } = useOffline();
+  const labelSpace = offline || waiting > 0 ? 36 : 0; // what says so is above the tab bar
   const [open, setOpen] = useState<string | null>(null);
   const titles = new Map(graph.concepts.map((c) => [c.id, c.title]));
   const connections = graph.relationships.filter((r) => r.source === topic.id || r.target === topic.id);
@@ -130,7 +133,7 @@ function Topic({ graph, topic, onGo, onStarted, onClose, visiting }: { visiting:
     </Pressable>
   ));
   return (
-    <View style={{ gap: 14, paddingBottom: tabBarSpace + 4 }}>
+    <View style={{ gap: 14, paddingBottom: tabBarSpace + 4 + labelSpace }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", paddingLeft: 20, paddingRight: 8 }}>
         <View style={{ flex: 1, gap: 4, paddingTop: 6 }}>
           <Title size={28}>{topic.title}</Title>

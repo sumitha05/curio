@@ -1,7 +1,9 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { read, unsentPhoto, useOffline, write } from "./offline";
+import { ApiError, type Method, signedIn, SITE } from "./request";
 
-export const SITE = process.env.EXPO_PUBLIC_SITE_URL ?? "https://curio-ashen-sigma.vercel.app";
+export { ApiError, SITE };
 
 export type ConceptMatch = { id: string; title: string; shortDescription: string; isMaster: boolean };
 export type ConceptSummary = ConceptMatch & { status: ConceptStatus; tags: string[] };
@@ -107,15 +109,6 @@ export type Graph = {
   relationships: { id: string; source: string; target: string; type: string; explanation: string }[];
 };
 
-export class ApiError extends Error {
-  constructor(
-    readonly code: string,
-    readonly status: number,
-  ) {
-    super(code);
-  }
-}
-
 const MESSAGES: Record<string, string> = {
   offline: "Can’t reach Curio. Check your internet connection and try again.",
   title: "Add a title first.",
@@ -139,52 +132,25 @@ const MESSAGES: Record<string, string> = {
 export const messageFor = (error: unknown) =>
   (error instanceof ApiError && MESSAGES[error.code]) || "Something went wrong. Please try again.";
 
-// The session provider keeps these up to date.
-let token: string | null = null;
-let onSignedOut = () => {};
-export function setApiSession(next: string | null, signedOut: () => void) {
-  token = next;
-  onSignedOut = signedOut;
-}
-
-export async function api<T>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE" = "GET", body?: object): Promise<T> {
-  const usedToken = token;
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 20_000);
-  let response: Response;
-  try {
-    response = await fetch(`${SITE}/api/v1${path}`, {
-      method,
-      signal: abort.signal,
-      headers: {
-        ...(usedToken ? { Authorization: `Bearer ${usedToken}` } : {}),
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new ApiError("offline", 0);
-  } finally {
-    clearTimeout(timer);
-  }
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    if (response.status === 401 && usedToken && usedToken === token) onSignedOut();
-    throw new ApiError(data?.error ?? "unknown", response.status);
-  }
-  return data as T;
+/** Asks Curio for something, or changes something. Without internet, your own topics come from the phone, and what you add or change is kept there and sent later. */
+export async function api<T>(path: string, method: Method = "GET", body?: object): Promise<T> {
+  return (method === "GET" ? read(path) : write(path, method, body)) as Promise<T>;
 }
 
 /** The photo someone uses as their picture, or null when it is made of dots. */
-export const avatarSource = (avatar: string | null) => (avatar?.startsWith("photo:") ? { uri: `${SITE}/api/v1/people/photos/${avatar.slice(6)}`, headers: { Authorization: `Bearer ${token ?? ""}` } } : null);
-/** Where to load a saved picture from. Pictures are private, so the request is signed in. */
-export const imageSource = (id: string) => ({ uri: `${SITE}/api/v1/images/${id}`, headers: { Authorization: `Bearer ${token ?? ""}` } });
+export const avatarSource = (avatar: string | null) => (avatar?.startsWith("photo:") ? { uri: `${SITE}/api/v1/people/photos/${avatar.slice(6)}`, headers: signedIn() } : null);
+/** Where to load a saved picture from. Pictures are private, so the request is signed in. One that wasn’t sent yet is still on the phone. */
+export const imageSource = (id: string): { uri: string; headers?: Record<string, string> } => {
+  const uri = unsentPhoto(id);
+  return uri ? { uri } : { uri: `${SITE}/api/v1/images/${id}`, headers: signedIn() };
+};
 
-/** Loads a path, and again each time the screen comes back into view. */
+/** Loads a path, and again each time the screen comes back into view, or the internet does. */
 export function useApi<T>(path: string) {
   const [state, setState] = useState<{ path: string; data?: T; text?: string; error?: unknown }>({ path });
   const latest = useRef(0);
   const startedAt = useRef(0);
+  const { news } = useOffline();
 
   const load = useCallback(async () => {
     const request = ++latest.current;
@@ -206,7 +172,7 @@ export function useApi<T>(path: string) {
     return () => {
       latest.current++;
     };
-  }, [load]);
+  }, [load, news]);
   useFocusEffect(
     useCallback(() => {
       if (Date.now() - startedAt.current > 1000) load();

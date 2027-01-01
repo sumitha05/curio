@@ -5,7 +5,12 @@ import "@fontsource-variable/dm-sans";
 import { toScheme } from "@/lib/scheme";
 import "./globals.css";
 
+// Vercel gives the site's address. Links in shared previews need it.
+const site = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+
 export const metadata: Metadata = {
+  metadataBase: new URL(site ? `https://${site}` : "http://localhost:3000"),
+  appleWebApp: { title: "Curio" },
   title: "Curio",
   description: "Make curiosity visible, interconnected and reusable.",
 };

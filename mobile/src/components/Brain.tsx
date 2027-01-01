@@ -1,7 +1,7 @@
 import { type ExpoWebGLRenderingContext, GLView } from "expo-gl";
 import { useIsFocused } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import { type SharedValue, useReducedMotion } from "react-native-reanimated";
 import { createBrain } from "@/lib/brain-3d";
@@ -33,12 +33,25 @@ export function Brain({ width, height, onTap, pose, facing, landed, tint, night,
     const colors = tint && isHex(tint) ? { page, dots: tint, dark, ...shine(tint, page) } : { page, dots: dark ? color.onFill : color.fill, glow: night ? "#a3b4ff" : color.accent, dark };
     let frame = 0;
     let last = 0;
+    let restUntil = 0;
     const show = (now: number) => {
+      if (performance.now() < restUntil) {
+        frame = requestAnimationFrame(show);
+        return;
+      }
       const more = view.brain.step(last ? now - last : 16, turning);
       last = more ? now : 0;
       view.brain.draw(colors);
       pose.set(view.brain.pose());
       view.gl.endFrameEXP();
+      // An iPhone draws on its own time. Asking it something waits for that, so unfinished pictures can't pile up and freeze the app.
+      // If that takes long, it rests as long again, so taps are still answered quickly.
+      if (Platform.OS === "ios") {
+        const asked = performance.now();
+        view.gl.getError();
+        const done = performance.now();
+        restUntil = done - asked > 20 ? done + (done - asked) : 0;
+      }
       frame = more ? requestAnimationFrame(show) : 0;
     };
     wake.current = () => {
@@ -95,7 +108,8 @@ export function Brain({ width, height, onTap, pose, facing, landed, tint, night,
         onAccessibilityAction={onTap}
         style={{ width, height }}
       >
-        <GLView pointerEvents="none" style={{ position: "absolute", left: 0, top: -over, width, height: drawn }} onContextCreate={(gl) => setView({ gl, brain: createBrain(gl) })} />
+        {/* The dots have soft edges of their own, so an iPhone needn't smooth them again. */}
+        <GLView pointerEvents="none" msaaSamples={0} style={{ position: "absolute", left: 0, top: -over, width, height: drawn }} onContextCreate={(gl) => setView({ gl, brain: createBrain(gl) })} />
       </View>
     </GestureDetector>
   );

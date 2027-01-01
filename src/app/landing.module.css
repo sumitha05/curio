@@ -1,0 +1,158 @@
+/* The landing page. It is always dark, whatever the rest of Curio looks like. */
+.page {
+  --bg: #0d1017;
+  --panel: #141922;
+  --raised: #1b2230;
+  --field: #1e2636;
+  --line: #3a4558;
+  --accent: #a3b4ff;
+  --fill: #3450c4;
+  --on-fill: #ffffff;
+  --tint: #1d2850;
+  --ink: #e8eaf0;
+  --soft: #c5cbd6;
+  --muted: #a0a9b8;
+  color-scheme: dark;
+  isolation: isolate;
+  background: var(--bg);
+  color: var(--ink);
+}
+:global(html):has(.page) { background: #0d1017; }
+
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px clamp(20px, 4vw, 56px);
+}
+.top > a:first-child { display: flex; align-items: center; gap: 10px; }
+.top > a:last-child { min-height: 44px; display: flex; align-items: center; font-size: 16px; font-weight: 600; color: var(--accent); }
+
+/* A field of dots behind the whole page. */
+.backdrop { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+
+.story { height: 540vh; height: 540svh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+
+/* The poster: one line behind the brain, one in front of it. */
+.words { font-family: var(--font-display); font-weight: 400; line-height: 0.84; }
+.behind, .front { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; font-size: min(16.4vw, 36svh); letter-spacing: 0.01em; }
+.behind { top: 10svh; transform: translateY(var(--apart, 0)); animation: behind 1.3s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.front { z-index: 30; bottom: 20svh; transform: translateY(calc(var(--apart, 0px) * -1)); pointer-events: none; animation: front 1.3s 0.12s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+/* On opening, the words come out from the brain. */
+@keyframes behind { from { opacity: 0; transform: translateY(16svh); } }
+@keyframes front { from { opacity: 0; transform: translateY(-16svh); } }
+
+.world { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 10; will-change: transform; }
+.brain { position: absolute; max-width: none; z-index: 20; opacity: 0; transition: opacity 0.9s; }
+.brain[data-on="true"] { opacity: 1; }
+.grip { position: absolute; left: -125px; top: -110px; width: 250px; height: 220px; border-radius: 50%; z-index: 21; cursor: grab; touch-action: pan-y; }
+.grip:active { cursor: grabbing; }
+.line { position: absolute; top: -0.75px; left: -50px; width: 100px; height: 1.5px; }
+/* A line grows from where it starts, and its topic opens at the end of it. */
+.line > span { display: block; height: 100%; background: #5d6b8d; transform: scaleX(0); transform-origin: left; transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1); }
+.line > span[data-on="true"] { transform: none; transition: transform 0.75s var(--wait) cubic-bezier(0.4, 0, 0.2, 1); }
+.topic { position: absolute; height: 40px; pointer-events: none; }
+.topic > span {
+  display: flex; height: 100%; align-items: center; justify-content: center; gap: 7px; padding: 0 14px;
+  border-radius: 20px; font-size: 15px; white-space: nowrap; background: #1c2647; color: var(--ink);
+  opacity: 0; transform: scale(0.6); transition: opacity 0.35s, transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.topic > span > span { overflow: hidden; text-overflow: ellipsis; }
+.topic > span[data-kind="master"] { font-weight: 700; background: #26346e; }
+.topic > span[data-kind="hole"] { background: var(--raised); color: var(--soft); }
+.topic > span[data-kind="hole"] svg { color: var(--accent); flex: none; }
+.topic > span[data-mine="true"] { background: var(--accent); color: #0d1017; animation: land 1.2s cubic-bezier(0.16, 1, 0.3, 1); }
+.topic > span[data-on="true"] { opacity: 1; transform: none; transition: opacity 0.6s var(--wait), transform 1s var(--wait) cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes land { from { opacity: 0; transform: translateY(150px) scale(0.5); } }
+
+/* BrainStory moves and fades these with the scrolling. */
+.begin, .caption, .try { z-index: 40; transform: translateY(var(--shift, 0px)); }
+.caption, .try { opacity: 0; visibility: hidden; }
+
+.begin { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 28px; padding: 0 clamp(20px, 4vw, 56px) 4.5svh; }
+.begin p { max-width: 330px; font-size: 17px; line-height: 25px; color: var(--soft); }
+.begin > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.down { justify-self: end; color: var(--accent); }
+
+.caption { position: absolute; left: clamp(20px, 7vw, 110px); top: 50%; width: min(36vw, 470px); transform: translateY(calc(-50% + var(--shift, 0px))); }
+.caption h2, .try h2, .end h2, .shown h2 { font-family: var(--font-display); font-weight: 400; line-height: 0.95; letter-spacing: 0.015em; text-wrap: balance; }
+.caption h2 { font-size: clamp(46px, 6.6vw, 100px); }
+.caption p { margin-top: 20px; max-width: 400px; font-size: 19px; line-height: 29px; color: var(--soft); }
+
+.try { position: absolute; inset: auto 0 5svh; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 0 20px; text-align: center; }
+.try h2 { font-size: clamp(38px, 4.6vw, 66px); }
+.try form { display: flex; width: min(100%, 520px); padding: 6px; border-radius: 32px; background: var(--field); }
+.try form:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.try input { flex: 1; min-width: 0; height: 52px; padding: 0 20px; font-size: 18px; background: none; outline: none; color: var(--ink); }
+.try input::placeholder { color: var(--muted); }
+.try button { display: flex; align-items: center; gap: 8px; padding: 0 22px; border-radius: 26px; font-size: 16px; font-weight: 600; background: var(--fill); color: #fff; cursor: pointer; }
+.try button:hover { opacity: 0.9; }
+.try p { font-size: 15px; line-height: 22px; color: var(--muted); }
+.try p a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* What it gives back, as real screens. */
+.shown { padding: 16vh 0 10vh; }
+.shown > h2 { padding: 0 clamp(20px, 7vw, 110px); max-width: 1100px; font-size: clamp(50px, 8.4vw, 128px); }
+.screens { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(20px, 3vw, 48px); padding: 72px clamp(20px, 7vw, 110px) 0; }
+.screens li:nth-child(even) { margin-top: 90px; }
+.screens img { width: 100%; height: auto; border-radius: 9% / 4.2%; outline: 1px solid var(--line); }
+.screens h3 { margin-top: 24px; font-family: var(--font-display); font-weight: 400; font-size: 32px; line-height: 34px; letter-spacing: 0.02em; }
+.screens p { margin-top: 8px; font-size: 16px; line-height: 24px; color: var(--soft); }
+
+.end { padding: 14vh clamp(20px, 7vw, 110px) 56px; }
+.end h2 { font-size: clamp(64px, 14.5vw, 236px); line-height: 0.84; }
+.end > p { margin-top: 28px; max-width: 560px; font-size: 19px; line-height: 29px; color: var(--soft); }
+.get { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+.note { margin-top: 16px; font-size: 15px; line-height: 23px; color: var(--muted); }
+.end footer { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 15vh; font-size: 15px; line-height: 23px; color: var(--muted); }
+.end footer p { flex: 1 1 340px; }
+.end footer a:hover { color: var(--ink); }
+.big { min-height: 54px; padding: 0 26px; font-size: 16px; }
+
+.iphone { margin: auto; width: min(440px, calc(100vw - 32px)); padding: 32px; border-radius: 28px; background: var(--panel); color: var(--ink); opacity: 0; transform: translateY(24px); transition: opacity 0.3s, transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), display 0.45s allow-discrete, overlay 0.45s allow-discrete; }
+.iphone:popover-open { opacity: 1; transform: none; }
+@starting-style { .iphone:popover-open { opacity: 0; transform: translateY(24px); } }
+.iphone::backdrop { background: rgb(5 7 12 / 0.7); }
+.iphone h2 { font-family: var(--font-display); font-weight: 400; font-size: 44px; line-height: 0.95; }
+.iphone ol { margin-top: 20px; padding-left: 22px; list-style: decimal; font-size: 17px; line-height: 25px; }
+.iphone li { padding: 5px 0 5px 4px; overflow-wrap: anywhere; }
+.iphone li::marker { color: var(--accent); font-weight: 600; }
+.iphone p { margin: 14px 0 24px; font-size: 15px; line-height: 23px; color: var(--muted); }
+
+@media (max-width: 899px) {
+  .behind { top: 9svh; font-size: min(26.5vw, 17svh); white-space: normal; }
+  .behind > span { display: block; }
+  .front { bottom: 27svh; font-size: min(23vw, 15svh); }
+  .begin { grid-template-columns: 1fr; gap: 16px; padding-bottom: 3svh; text-align: center; }
+  .begin p { margin: 0 auto; font-size: 16px; line-height: 23px; }
+  .begin > div { flex-wrap: nowrap; }
+  .begin > div > * { flex: 1 1 auto; padding: 0 14px; font-size: 15px; white-space: nowrap; }
+  .begin > div > :nth-child(3) { display: none; } /* the same link is at the top */
+  .down { display: none; }
+  .caption { left: 24px; right: 24px; top: auto; bottom: 5svh; width: auto; transform: translateY(var(--shift, 0px)); }
+  .caption h2 { font-size: clamp(44px, 13vw, 70px); }
+  .caption p { margin-top: 12px; font-size: 17px; line-height: 25px; }
+  .try { bottom: 4svh; }
+  .screens { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 20px; padding-top: 44px; scroll-padding: 24px; scrollbar-width: none; }
+  .screens li { flex: 0 0 66vw; max-width: 300px; scroll-snap-align: start; }
+  .screens li:nth-child(even) { margin-top: 0; }
+  .end h2 { font-size: 27vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topic > span[data-on], .line > span[data-on], .brain { transition-duration: 0.01s; transition-delay: 0s; }
+  .topic > span[data-mine="true"], .behind, .front { animation: none; }
+}
+/* The screens rise at their own pace and come level. The browser ties this to the scrolling itself, so it never stutters. */
+@supports (animation-timeline: view()) {
+  @media (min-width: 900px) and (prefers-reduced-motion: no-preference) {
+    .screens li, .shown > h2, .end h2 { animation: rise linear backwards; animation-timeline: view(); animation-range: cover 0% cover 50%; }
+    .shown > h2, .end h2 { --from: 90px; }
+    .screens li { --from: 70px; }
+    .screens li:nth-child(even) { --from: 200px; }
+  }
+}
+@keyframes rise { from { transform: translateY(var(--from)); } }

@@ -126,7 +126,18 @@ export type Capture = {
   fromConceptId: string;
   /** What to do when a topic of the same name exists: put it in there, make another, or ask. App versions before 0.5.2 always merge. */
   sameName: "merge" | "new" | "ask";
-};
+} & Made;
+
+/** What the app says about something made while offline: the ids it already gave, so sending it twice adds it once, and when it was made. */
+type Made = { newId?: string; noteId?: string; at?: string };
+
+const MONTHS = 90 * 24 * 60 * 60 * 1000;
+/** When something was made, if that can be true. */
+function madeAt(at = "") {
+  const time = Date.parse(at);
+  return time <= Date.now() && time > Date.now() - MONTHS ? new Date(time) : undefined;
+}
+const idOr = (id: string | undefined) => (isId(id) ? id.toLowerCase() : undefined);
 
 /**
  * Saves a capture. If it adds to a concept that already exists (see `sameName`), the new note goes on its
@@ -141,7 +152,10 @@ export async function captureConcept(userId: string, input: Capture) {
   const db = await getDb();
   const known = input.tags.length > 0 ? await listTags(userId) : [];
   const picked = isId(input.conceptId);
-  const [match] = await db
+  const newId = picked ? undefined : idOr(input.newId);
+  // Sent before, without the app getting the answer: the rest is done again, which adds nothing twice.
+  const [made] = newId ? await db.select({ id: concepts.id, title: concepts.title }).from(concepts).where(and(eq(concepts.id, newId), eq(concepts.userId, userId))) : [];
+  const [match] = made ? [] : await db
     .select()
     .from(concepts)
     .where(
@@ -157,7 +171,9 @@ export async function captureConcept(userId: string, input: Capture) {
   const existing = picked || input.sameName === "merge" ? match : undefined;
 
   let id: string;
-  if (existing) {
+  if (made) {
+    id = made.id;
+  } else if (existing) {
     id = existing.id;
     await db
       .update(concepts)
@@ -175,16 +191,17 @@ export async function captureConcept(userId: string, input: Capture) {
     await checkPace(userId, concepts);
     const [concept] = await db
       .insert(concepts)
-      .values({ userId, title, shortDescription, tags: cleanTags(input.tags, known), status: toStatus(input.status), isMaster, exploreLater })
+      .values({ id: newId, createdAt: madeAt(input.at), userId, title, shortDescription, tags: cleanTags(input.tags, known), status: toStatus(input.status), isMaster, exploreLater })
       .returning({ id: concepts.id });
     id = concept.id;
   }
 
   const text = existing ? [shortDescription, detailedNotes].filter(Boolean).join("\n\n") : detailedNotes;
-  const noteId = text ? await insertNote(userId, id, fromPlainText(text)) : null;
+  const noteId = text ? await insertNote(userId, id, fromPlainText(text), { noteId: input.noteId, at: input.at }) : null;
 
   const url = safeUrl(input.sourceUrl);
-  if (url) {
+  const [listed] = url ? await db.select({ id: sources.id }).from(conceptSources).innerJoin(sources, eq(conceptSources.sourceId, sources.id)).where(and(eq(conceptSources.conceptId, id), eq(sources.url, url))) : [];
+  if (url && !listed) {
     const [source] = await db
       .insert(sources)
       .values({ userId, title: new URL(url).hostname, url })
@@ -212,11 +229,12 @@ export async function captureConcept(userId: string, input: Capture) {
   return { duplicate: undefined, id, noteId, title: existing?.title ?? title, existed: Boolean(existing), exploreLater: exploreLater && (existing?.exploreLater ?? true), nextFromId: isMaster ? id : exploringId };
 }
 
-async function insertNote(userId: string, conceptId: string, body: string) {
+async function insertNote(userId: string, conceptId: string, body: string, { noteId, at }: Made = {}) {
   await checkPace(userId, notes);
   const db = await getDb();
-  const [note] = await db.insert(notes).values({ userId, conceptId, body }).returning({ id: notes.id });
-  return note.id;
+  const id = idOr(noteId);
+  const [note] = await db.insert(notes).values({ id, userId, conceptId, body, createdAt: madeAt(at) }).onConflictDoNothing().returning({ id: notes.id });
+  return note?.id ?? id!; // it only meets a note with the id it was given, which was sent before
 }
 
 /** `tags` and `detailedNotes` may be left out, which app versions before 0.5.2 rely on: there, `detailedNotes` becomes a timeline entry. */
@@ -252,7 +270,7 @@ export async function editConcept(userId: string, id: string, { title, shortDesc
 }
 
 /** Adds an entry to a concept's timeline. It may be empty when photos follow. */
-export async function addNote(userId: string, conceptId: string, html: string) {
+export async function addNote(userId: string, conceptId: string, html: string, made?: Made) {
   if (!isId(conceptId)) return null;
   const db = await getDb();
   const [concept] = await db
@@ -260,7 +278,7 @@ export async function addNote(userId: string, conceptId: string, html: string) {
     .set({ isSample: false, updatedAt: new Date() })
     .where(and(eq(concepts.id, conceptId), eq(concepts.userId, userId)))
     .returning({ id: concepts.id });
-  return concept ? { id: await insertNote(userId, conceptId, cleanNote(html)) } : null;
+  return concept ? { id: await insertNote(userId, conceptId, cleanNote(html), made) } : null;
 }
 
 /** An example that was changed is a topic like any other from then on. */
@@ -384,14 +402,16 @@ async function photoEntry(userId: string, conceptId: string) {
   return recent?.id ?? insertNote(userId, conceptId, "");
 }
 
-/** Adds a base64 JPEG to a concept's timeline. The phone and the website both shrink photos before sending them. */
-/** Adds a photo to a note, or only as the topic's cover, where it takes the place of the last one added that way. */
-export async function addImage(userId: string, conceptId: string, base64: string, noteId = "", asCover = false): Promise<{ id: string } | { error: ImageError }> {
+/** Adds a base64 JPEG to a note, or only as the topic's cover, where it takes the place of the last one added that way. The phone and the website both shrink photos before sending them. */
+export async function addImage(userId: string, conceptId: string, base64: string, noteId = "", asCover = false, newId = ""): Promise<{ id: string } | { error: ImageError }> {
   if (!isId(conceptId)) return { error: "not-found" };
   const bytes = Buffer.from(base64, "base64");
   if (!isJpeg(bytes) || bytes.length > MAX_IMAGE_BYTES) return { error: "image-invalid" };
 
   const db = await getDb();
+  const id = idOr(newId);
+  const [made] = id ? await db.select({ id: conceptImages.id }).from(conceptImages).where(and(eq(conceptImages.id, id), eq(conceptImages.userId, userId))) : [];
+  if (made) return made;
   const [concept] = await db
     .select({ images: sql<number>`(select count(*)::int from ${conceptImages} where ${conceptImages.conceptId} = ${conceptId})` })
     .from(concepts)
@@ -414,7 +434,7 @@ export async function addImage(userId: string, conceptId: string, base64: string
   // Sent as base64 text, which both database drivers handle the same way.
   const [image] = await db
     .insert(conceptImages)
-    .values({ userId, conceptId, noteId: entry, data: sql`decode(${bytes.toString("base64")}, 'base64')` })
+    .values({ id, userId, conceptId, noteId: entry, data: sql`decode(${bytes.toString("base64")}, 'base64')` })
     .returning({ id: conceptImages.id });
   await keep(conceptId);
   if (asCover) {
@@ -503,6 +523,40 @@ export async function removeConnection(userId: string, id: string) {
   if (!isId(id)) return;
   const db = await getDb();
   await db.delete(relationships).where(and(eq(relationships.id, id), eq(relationships.userId, userId)));
+}
+
+/** All of someone's topics with their notes, for the app to keep on the phone. */
+export async function getLibrary(userId: string) {
+  const db = await getDb();
+  const origin = alias(concepts, "origin");
+  const [topics, entries, images, links, connections] = await Promise.all([
+    db
+      .select({ ...summary, exploreLater: concepts.exploreLater, isPrivate: concepts.isPrivate, isSample: concepts.isSample, cover: concepts.cover, createdAt: concepts.createdAt, updatedAt: concepts.updatedAt, savedFrom: users.handle })
+      .from(concepts)
+      .leftJoin(origin, eq(concepts.savedFromId, origin.id))
+      .leftJoin(users, and(eq(origin.userId, users.id), eq(users.isPublic, true)))
+      .where(eq(concepts.userId, userId))
+      .orderBy(asc(concepts.createdAt), asc(concepts.id)),
+    db.select({ id: notes.id, conceptId: notes.conceptId, at: notes.createdAt, html: notes.body }).from(notes).where(eq(notes.userId, userId)).orderBy(desc(notes.createdAt)),
+    db.select({ id: conceptImages.id, conceptId: conceptImages.conceptId, noteId: conceptImages.noteId }).from(conceptImages).where(eq(conceptImages.userId, userId)).orderBy(asc(conceptImages.createdAt)),
+    db
+      .select({ conceptId: conceptSources.conceptId, id: sources.id, title: sources.title, url: sources.url })
+      .from(conceptSources)
+      .innerJoin(sources, eq(conceptSources.sourceId, sources.id))
+      .where(eq(sources.userId, userId))
+      .orderBy(asc(sources.createdAt)),
+    db
+      .select({ id: relationships.id, source: relationships.sourceConceptId, target: relationships.targetConceptId, type: relationships.relationshipType, explanation: relationships.explanation })
+      .from(relationships)
+      .where(eq(relationships.userId, userId))
+      .orderBy(asc(relationships.createdAt)),
+  ]);
+  const of = <T extends { conceptId: string }>(rows: T[]) => {
+    const groups = Map.groupBy(rows, (row) => row.conceptId);
+    return (id: string) => (groups.get(id) ?? []).map((row) => ({ ...row, conceptId: undefined }));
+  };
+  const [notesOf, imagesOf, sourcesOf] = [of(entries), of(images), of(links)];
+  return { topics: topics.map((topic) => ({ ...topic, notes: notesOf(topic.id), images: imagesOf(topic.id), sources: sourcesOf(topic.id) })), relationships: connections };
 }
 
 /** Everything in someone's brain. `shared` leaves out what others may not see. */

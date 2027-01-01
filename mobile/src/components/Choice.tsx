@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { type LayoutRectangle, Pressable, StyleSheet, View } from "react-native";
+import { type LayoutRectangle, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { GLIDE } from "@/lib/motion";
 import { makeStyles, useColor } from "@/lib/theme";
@@ -13,6 +13,9 @@ const Words = Animated.createAnimatedComponent(Txt);
 /** A row of options where exactly one is on. Its highlight glides like the bottom bar's. `bare` leaves out the label, which is still read aloud. */
 export function Choice<T extends string | boolean>({ label, bare, options, value, onChange }: { label: string; bare?: boolean; options: Option<T>[]; value: T; onChange: (value: T) => void }) {
   const styles = useStyles();
+  const three = options.length === 3;
+  const { fontScale } = useWindowDimensions();
+  const oneRow = three && fontScale <= 1.3; // bigger words may need a second row
   const spots = useRef(new Map<T, LayoutRectangle>());
   const spot = useSharedValue<LayoutRectangle | null>(null);
   useEffect(() => {
@@ -25,7 +28,7 @@ export function Choice<T extends string | boolean>({ label, bare, options, value
   return (
     <View style={{ gap: 8 }}>
       {!bare && <Label>{label}</Label>}
-      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.row}>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.row, oneRow && { flexWrap: "nowrap" }]}>
         <Animated.View pointerEvents="none" style={[styles.highlight, highlight]} />
         {options.map((option) => (
           <Pressable
@@ -40,7 +43,7 @@ export function Choice<T extends string | boolean>({ label, bare, options, value
               spots.current.set(option.value, layout);
               if (option.value === value) spot.value = layout; // straight there: the row is new, or has changed shape
             }}
-            style={[styles.option, options.length === 3 && { flexBasis: "30%", paddingHorizontal: 4 }]}
+            style={[styles.option, three && { flexBasis: oneRow ? 0 : "30%", paddingHorizontal: 4 }]}
           >
             <OptionText {...option} on={option.value === value} />
           </Pressable>

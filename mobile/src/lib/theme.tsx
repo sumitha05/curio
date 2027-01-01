@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useState } from "react";
-import { Appearance, useColorScheme } from "react-native";
+import { Appearance, Platform, useColorScheme } from "react-native";
 
 // `accent` is for blue text and icons, `fill` for solid blue buttons and selected items, `tint` for pale blue areas.
 // The website uses the same colours (globals.css).
@@ -53,7 +53,11 @@ const dark: Colors = {
 };
 
 // Font files are embedded at build time (see app.json).
-export const font = { body: "DMSans_400Regular", bold: "DMSans_600SemiBold", display: "BebasNeue_400Regular" };
+// Android knows a font by its file's name, and an iPhone by the name inside the file.
+export const font =
+  Platform.OS === "ios"
+    ? { body: "DMSans-Regular", bold: "DMSans-SemiBold", display: "BebasNeue-Regular" }
+    : { body: "DMSans_400Regular", bold: "DMSans_600SemiBold", display: "BebasNeue_400Regular" };
 
 type Scheme = "light" | "dark";
 /** What was chosen: "auto" follows the phone. */
