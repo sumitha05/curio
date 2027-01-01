@@ -1,12 +1,12 @@
 import * as Application from "expo-application";
 import { useRouter } from "expo-router";
-import { Ban, ChevronRight, ShieldCheck } from "lucide-react-native";
+import { Ban, ChevronRight, MessageCircle, ShieldCheck } from "lucide-react-native";
 import { Alert, Linking, Switch, View } from "react-native";
 import { Choice } from "@/components/Choice";
 import { Row } from "@/components/People";
 import { StackScreen } from "@/components/Screen";
 import { Button, Heading, Notice, Txt } from "@/components/ui";
-import { api, SITE } from "@/lib/api";
+import { api, type AppInfo, SITE, useApi } from "@/lib/api";
 import { useRevision } from "@/lib/revision";
 import { useSession } from "@/lib/session";
 import { type Look, useColor, useTheme } from "@/lib/theme";
@@ -25,6 +25,10 @@ const HOURS = [
   { value: "19", label: "7 PM" },
 ];
 
+const HELLO = "Say hi to the mind behind Curio";
+/** Starts an email to whoever runs Curio, or shows the address when the phone has no email app. */
+const write = (email: string) => Linking.openURL(`mailto:${email}?subject=${encodeURIComponent("About Curio")}`).catch(() => Alert.alert(HELLO, `Write to ${email}`));
+
 /** How Curio looks and reminds, and the account. */
 export default function Settings() {
   const color = useColor();
@@ -34,6 +38,7 @@ export default function Settings() {
   const { check, checking, message } = useUpdate();
   const { revision, on, hour, blocked, change } = useRevision();
   const remove = useAction();
+  const email = useApi<AppInfo>("/app").data?.contactEmail;
 
   function confirmDelete() {
     Alert.alert("Delete your account?", "All your topics, notes, photos, likes and comments are deleted. This can’t be undone.", [
@@ -92,6 +97,7 @@ export default function Settings() {
           {session?.email && <Txt tone="muted">{`Signed in as ${session.email}`}</Txt>}
           <Row icon={<Ban color={color.accent} size={22} />} title="Blocked people" end={<ChevronRight color={color.muted} size={20} />} onPress={() => router.push("/blocked")} />
           <Row icon={<ShieldCheck color={color.accent} size={22} />} title="Privacy policy" end={<ChevronRight color={color.muted} size={20} />} onPress={() => Linking.openURL(`${SITE}/privacy`)} />
+          {email && <Row icon={<MessageCircle color={color.accent} size={22} />} title={HELLO} end={<ChevronRight color={color.muted} size={20} />} onPress={() => write(email)} />}
           {remove.error && <Notice alert>{remove.error}</Notice>}
           <Button title="Sign out" onPress={signOut} />
           <Button look="quiet" title="Delete account" busy={remove.busy} onPress={confirmDelete} />

@@ -17,7 +17,7 @@ export default function Recaps() {
   return (
     <StackScreen title="Recaps">
       {!data && <Loading error={error} retry={reload} />}
-      {data?.length === 0 && <Empty>Your first recap comes when this month is over. It shows what you added, when, and what you went deepest into.</Empty>}
+      {data?.length === 0 && <Empty>It hasn’t been long enough for a recap yet. You get one when a month is over and you added at least 5 topics or notes in it. It shows what you added, when, and what you went deepest into.</Empty>}
       <View style={{ gap: 12 }}>
         {data?.map(({ period, topics, notes }) => (
           <Row

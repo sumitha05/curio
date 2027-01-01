@@ -14,7 +14,7 @@ export default function SignIn() {
   const color = useColor();
   const { signIn } = useSession();
   const pose = useSharedValue<Pose>(REST);
-  const brain = Math.min(460, useWindowDimensions().width * 1.12);
+  const brain = Math.min(420, useWindowDimensions().width - 32);
   const [busy, setBusy] = useState<Method | null>(null);
   const [error, setError] = useState<string | null>(null);
 

@@ -8,6 +8,9 @@ import type { Pose } from "@/lib/orbit";
  * `onTurn` hears of every move, so the topics can turn with it. While `facing` something it holds still.
  * The app shows the same one (mobile/src/components/Brain.tsx). */
 export function Brain({ width, height, onTap, onTurn, facing, label = "Open a random Master topic" }: { width: number; height: number; onTap: () => void; onTurn: (pose: Pose) => void; facing: { angle: number } | null; label?: string }) {
+  // Turned far enough, the brain is as high as it is wide. It is drawn past its place then, so nothing is cut off.
+  const drawn = Math.max(height, Math.ceil(width * 1.02));
+  const over = (drawn - height) / 2;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const brainRef = useRef<Brain3D>(null);
   const wakeRef = useRef(() => {});
@@ -86,7 +89,7 @@ export function Brain({ width, height, onTap, onTurn, facing, label = "Open a ra
   return (
     <div className="relative" style={{ width, height }}>
       {/* Drawn at twice its size, so it stays sharp on dense screens and when zoomed in. */}
-      <canvas ref={canvasRef} aria-hidden="true" width={width * 2} height={height * 2} className="block size-full" />
+      <canvas ref={canvasRef} aria-hidden="true" width={width * 2} height={drawn * 2} className="absolute left-0 max-w-none" style={{ top: -over, width, height: drawn }} />
       <button
         type="button"
         aria-label={label}
@@ -106,7 +109,7 @@ export function Brain({ width, height, onTap, onTurn, facing, label = "Open a ra
           const fromKeyboard = event.detail === 0;
           if (wasDragged.current && !fromKeyboard) return;
           const box = event.currentTarget.getBoundingClientRect();
-          const [x, y] = fromKeyboard ? [0.5, 0.4] : [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height];
+          const [x, y] = fromKeyboard ? [0.5, 0.4] : [(event.clientX - box.left) / box.width, (((event.clientY - box.top) / box.height) * height + over) / drawn];
           const hit = brainRef.current?.touch(x, y);
           wakeRef.current();
           if (hit || fromKeyboard) onTap();

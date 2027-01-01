@@ -1,12 +1,13 @@
 import { Image, type ImageSource } from "expo-image";
-import { Camera, Images, X } from "lucide-react-native";
-import { type ReactNode, useState } from "react";
-import { Modal, Pressable, View, StyleSheet } from "react-native";
+import { Camera, ImagePlus, Images, X } from "lucide-react-native";
+import { type ReactNode, useRef, useState } from "react";
+import { Keyboard, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import Animated, { SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MAX_IMAGES, type Photo, pickPhotos, takePhoto } from "@/lib/photos";
 import { makeStyles, useColor } from "@/lib/theme";
 import { IconButton } from "./Screen";
-import { Notice } from "./ui";
+import { Notice, Txt } from "./ui";
 
 type Item = { key: string; source: ImageSource };
 
@@ -31,6 +32,45 @@ export const PHOTO_BUTTONS = [
   { from: "camera", label: "Take photo", Icon: Camera },
   { from: "gallery", label: "Gallery", Icon: Images },
 ] as const;
+
+/** One button for images. It asks whether to take a photo or choose from the gallery. `children` draws the button. */
+export function AddImages({ onPick, children }: { onPick: (from: "camera" | "gallery") => void; children: (ask: () => void) => ReactNode }) {
+  const color = useColor();
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const [asking, setAsking] = useState(false);
+  const picked = useRef<"camera" | "gallery" | null>(null);
+  function pick(from: "camera" | "gallery") {
+    setAsking(false);
+    // An iPhone can only open the camera once this has gone away.
+    if (Platform.OS === "ios") picked.current = from;
+    else onPick(from);
+  }
+  function gone() {
+    if (picked.current) onPick(picked.current);
+    picked.current = null;
+  }
+  return (
+    <>
+      {children(() => {
+        Keyboard.dismiss();
+        setAsking(true);
+      })}
+      <Modal visible={asking} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setAsking(false)} onDismiss={gone}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={() => setAsking(false)} style={[StyleSheet.absoluteFill, { backgroundColor: "#00000099" }]} />
+        <Animated.View entering={SlideInDown.duration(260)} style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+          <Txt size={18} style={{ paddingHorizontal: 8, paddingBottom: 6 }}>Add an image</Txt>
+          {PHOTO_BUTTONS.map(({ from, label, Icon }) => (
+            <Pressable key={from} accessibilityRole="button" accessibilityLabel={label} onPress={() => pick(from)} style={({ pressed }) => [styles.choice, pressed && { backgroundColor: color.tint }]}>
+              <Icon color={color.accent} size={22} />
+              <Txt size={16}>{label}</Txt>
+            </Pressable>
+          ))}
+        </Animated.View>
+      </Modal>
+    </>
+  );
+}
 
 /** Small pictures that open when tapped and can be taken out. */
 export function PhotoGrid({ items, busy, onRemove }: { items: Item[]; busy?: boolean; onRemove: (key: string) => void }) {
@@ -63,11 +103,13 @@ export function Photos({ items, busy, onAdd, onRemove, children }: { items: Item
       {items.length > 0 && <PhotoGrid items={items} busy={busy} onRemove={onRemove} />}
       {problem && <Notice alert>{problem}</Notice>}
       <View style={{ flexDirection: "row" }}>
-        {PHOTO_BUTTONS.map(({ from, label, Icon }) => (
-          <IconButton key={from} label={label} onPress={() => !busy && add(from)}>
-            <Icon color={color.accent} size={22} />
-          </IconButton>
-        ))}
+        <AddImages onPick={add}>
+          {(ask) => (
+            <IconButton label="Add an image" onPress={() => !busy && ask()}>
+              <ImagePlus color={color.accent} size={22} />
+            </IconButton>
+          )}
+        </AddImages>
         {children}
       </View>
     </View>
@@ -94,6 +136,8 @@ export function ImageViewer({ source, onClose }: { source: ImageSource | null; o
 
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
+    sheet: { position: "absolute", left: 0, right: 0, bottom: 0, gap: 8, paddingTop: 20, paddingHorizontal: 16, backgroundColor: color.bar, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+    choice: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 18, borderRadius: 18, backgroundColor: color.raised },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     photo: { width: 96, height: 96, borderRadius: 14, backgroundColor: color.raised },
     remove: { position: "absolute", top: 4, right: 4, width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "#000000b3" },

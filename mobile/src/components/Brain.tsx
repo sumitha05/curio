@@ -17,6 +17,9 @@ import { tap } from "@/lib/touch";
  * The website shows the same one (src/components/Brain.tsx). */
 export function Brain({ width, height, onTap, pose, facing, landed, tint, night, label = "Open a random Master topic" }: { width: number; height: number; onTap: () => void; pose: SharedValue<Pose>; facing: { angle: number } | null; landed?: number; tint?: string | null; night?: string; label?: string }) {
   const color = useColor();
+  // Turned far enough, the brain is as high as it is wide. It is drawn past its place then, so nothing is cut off.
+  const drawn = Math.max(height, Math.ceil(width * 1.02));
+  const over = (drawn - height) / 2;
   const dark = useTheme().scheme === "dark" || night !== undefined;
   const page = night ?? color.bg;
   const still = useReducedMotion();
@@ -73,7 +76,7 @@ export function Brain({ width, height, onTap, pose, facing, landed, tint, night,
   const press = useTapGesture({
     runOnJS: true,
     onActivate: (event) => {
-      if (!view?.brain.touch(event.x / width, event.y / height)) return;
+      if (!view?.brain.touch(event.x / width, (event.y + over) / drawn)) return;
       wake.current();
       tap();
       onTap();
@@ -92,7 +95,7 @@ export function Brain({ width, height, onTap, pose, facing, landed, tint, night,
         onAccessibilityAction={onTap}
         style={{ width, height }}
       >
-        <GLView pointerEvents="none" style={{ flex: 1 }} onContextCreate={(gl) => setView({ gl, brain: createBrain(gl) })} />
+        <GLView pointerEvents="none" style={{ position: "absolute", left: 0, top: -over, width, height: drawn }} onContextCreate={(gl) => setView({ gl, brain: createBrain(gl) })} />
       </View>
     </GestureDetector>
   );

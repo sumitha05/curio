@@ -4,7 +4,7 @@ import { Feather, type LucideIcon, Maximize, Minus, Plus, Rabbit, X } from "luci
 import Link from "next/link";
 import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { clearSamples, startConcept } from "@/app/actions";
+import { clearSamples, keepSamples, startConcept } from "@/app/actions";
 import { Badges } from "@/components/Badges";
 import { findable } from "@/lib/tags";
 import { Brain } from "@/components/Brain";
@@ -254,7 +254,7 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
         {concepts.some((c) => c.isSample) && (
           <form action={clearSamples} className="flex items-center gap-1 text-sm text-soft">
             These are examples, to show how Curio works.
-            <ClearButton />
+            <ExamplesButtons />
           </form>
         )}
         <p className="ml-auto hidden text-xs text-muted md:block">
@@ -378,12 +378,17 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
   );
 }
 
-function ClearButton() {
+function ExamplesButtons() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className="min-h-11 cursor-pointer px-2 font-semibold text-accent">
-      Remove them
-    </button>
+    <>
+      <button type="submit" formAction={keepSamples} disabled={pending} className="min-h-11 cursor-pointer px-2 font-semibold text-accent">
+        Keep
+      </button>
+      <button type="submit" disabled={pending} className="min-h-11 cursor-pointer px-2 font-semibold text-accent">
+        Remove
+      </button>
+    </>
   );
 }
 

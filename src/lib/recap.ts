@@ -7,6 +7,7 @@ import { dayOf, knownZone } from "@/lib/progress";
 
 // A recap looks back on a month ("2026-12") or a year ("2026") once it is over. It is worked out from when things were added, so nothing is stored.
 
+const ENOUGH = 5; // topics and notes: with less there is too little to look back on
 const DAY = 24 * 60 * 60 * 1000;
 export const isPeriod = (period: string) => /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(period);
 
@@ -33,7 +34,7 @@ async function readAll(userId: string, zone: string) {
   };
 }
 
-/** The months and years that are over and in which something was added, the newest first. A year comes before its last month. */
+/** The months and years that are over and in which enough was added, the newest first. A year comes before its last month. */
 export async function listRecaps(userId: string, wanted: string) {
   const zone = knownZone(wanted);
   const today = dayOf(new Date(), zone);
@@ -51,7 +52,7 @@ export async function listRecaps(userId: string, wanted: string) {
   for (const { day } of written) add(day, "notes");
   for (const { day } of links) add(day);
   const order = ({ period }: { period: string }) => (period.length === 4 ? `${period}-99` : period);
-  return [...found.values()].sort((a, b) => order(b).localeCompare(order(a)));
+  return [...found.values()].filter((one) => one.topics + one.notes >= ENOUGH).sort((a, b) => order(b).localeCompare(order(a)));
 }
 
 /** One recap, or null while that month or year isn't over or when nothing was added in it.

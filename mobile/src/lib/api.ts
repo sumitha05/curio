@@ -88,6 +88,8 @@ export type Post = {
 /** What someone did: a follow has no topic, and only a comment has a `body`. */
 export type Activity = { id: string; kind: "like" | "comment" | "save" | "follow"; at: string; isNew: boolean; conceptId: string | null; postId: string | null; title: string | null; body: string | null; by: Person & { isPublic: boolean } };
 export type Insights = {
+  needed: number; // topics before there are insights
+  enough: boolean;
   topics: number;
   tags: { tag: string; count: number }[];
   hubs: { id: string; title: string; links: number }[];
@@ -216,7 +218,7 @@ export function useApi<T>(path: string) {
 }
 
 export type Release = { versionCode: number; version: string; notes: string; url: string; size: number };
-export type AppInfo = { android: Release | null; googleClientId: string | null; supportUrl?: string | null; sourceUrl?: string | null };
+export type AppInfo = { android: Release | null; googleClientId: string | null; supportUrl?: string | null; sourceUrl?: string | null; contactEmail?: string | null };
 
 /** The newest version of the app, how to offer Google sign-in, and where to support Curio and find its code. */
 export async function getAppInfo(): Promise<AppInfo> {

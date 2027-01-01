@@ -28,6 +28,7 @@ export function useVoice({ onWords, onEnd }: { onWords?: (words: string) => void
   const levels = useSharedValue<number[]>(Array(LEVELS).fill(0));
   const active = useRef(false); // this screen is the one listening
   const wanted = useRef(false); // and hasn't been told to stop
+  const listening = useRef(false); // the phone has been asked to listen, so its question about the microphone is over
   const settled = useRef(""); // what won't change any more
   const latest = useRef("");
   const beforePause = useRef("");
@@ -47,6 +48,7 @@ export function useVoice({ onWords, onEnd }: { onWords?: (words: string) => void
   function close() {
     active.current = false;
     wanted.current = false;
+    listening.current = false;
     setOn(false);
   }
 
@@ -68,6 +70,7 @@ export function useVoice({ onWords, onEnd }: { onWords?: (words: string) => void
       }
       if (!wanted.current) return close(); // it was closed while the phone asked
       setOn(true);
+      listening.current = true;
       listen();
     } catch {
       close();
@@ -118,10 +121,10 @@ export function useVoice({ onWords, onEnd }: { onWords?: (words: string) => void
     onEnd(latest.current, beforePause.current);
   });
 
-  // It never listens when Curio is out of sight.
+  // It never listens when Curio is out of sight. Android also calls it that while it asks to use the microphone.
   useEffect(() => {
     const away = AppState.addEventListener("change", (state) => {
-      if (state !== "background" || !active.current) return;
+      if (state !== "background" || !listening.current) return;
       wanted.current = false;
       ExpoSpeechRecognitionModule.stop();
     });

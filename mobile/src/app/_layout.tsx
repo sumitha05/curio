@@ -12,6 +12,9 @@ import { ThemeProvider, useColor, useTheme } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
 
+// Every other screen that needs someone signed in. One that is missing here would stay open after signing out.
+const SIGNED_IN_ONLY = ["activity", "blocked", "brain-color", "edit-profile", "insights", "note-card", "people", "person/[handle]", "recap/[period]", "recaps", "revise/index", "settings", "shared/[id]", "support"];
+
 // Keeps the tabs underneath when Curio is opened straight into a screen, such as by sharing to it.
 export const unstable_settings = { anchor: "(tabs)" };
 
@@ -62,6 +65,9 @@ function Screens() {
         <Stack.Screen name="cover" options={{ presentation: "formSheet", sheetAllowedDetents: [0.7], sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
         <Stack.Screen name="note" />
         <Stack.Screen name="revise/[id]" />
+        {SIGNED_IN_ONLY.map((name) => (
+          <Stack.Screen key={name} name={name} />
+        ))}
       </Stack.Protected>
       <Stack.Protected guard={!!session && SYNAPSE} redirectTo="(tabs)">
         <Stack.Screen name="new-post" />

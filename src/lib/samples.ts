@@ -50,3 +50,9 @@ export async function removeSamples(userId: string) {
   const db = await getDb();
   await db.delete(concepts).where(and(eq(concepts.userId, userId), eq(concepts.isSample, true)));
 }
+
+/** Makes the examples topics like any other. */
+export async function keepSamples(userId: string) {
+  const db = await getDb();
+  await db.update(concepts).set({ isSample: false }).where(and(eq(concepts.userId, userId), eq(concepts.isSample, true)));
+}

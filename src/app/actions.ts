@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { addImage, addNote, captureConcept, type ConceptEdit, connect, editConcept, editConnection, editNote, isId, removeConcept, removeConnection, removeImage, removeNote, searchTitles, startExploring } from "@/lib/concepts";
 import { recordRevision } from "@/lib/revision";
-import { addSamples, removeSamples } from "@/lib/samples";
+import { addSamples, keepSamples as keepAll, removeSamples } from "@/lib/samples";
 import { requireUserId } from "@/lib/user";
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -65,6 +65,11 @@ export async function saveConcept(id: string, { title, shortDescription, status,
 /** Puts the examples in an empty brain. */
 export async function showSamples() {
   await addSamples(await requireUserId());
+  refresh();
+}
+
+export async function keepSamples() {
+  await keepAll(await requireUserId());
   refresh();
 }
 

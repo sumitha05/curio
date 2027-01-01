@@ -30,6 +30,7 @@ export default function Universe() {
   const { data: orbit } = useApi<Orbit>("/orbit");
   const recap = useRecapNews();
   const clearing = useAction();
+  const keeping = useAction();
   const [selection, setSelection] = useState<{ id: string } | null>(null); // a new object each time, so choosing it again brings it back to the front
   const [covered, setCovered] = useState(0); // how much of the map the sheet covers
   const [query, setQuery] = useState("");
@@ -97,8 +98,9 @@ export default function Universe() {
         {data && error ? <Notice alert>{messageFor(error)}</Notice> : null}
         {data?.concepts.some((c) => c.isSample) && !q && !selection && (
           <View style={styles.examples}>
-            <Txt size={14} tone="soft" style={{ flex: 1, lineHeight: 20 }}>{clearing.error ?? "These are examples, to show how Curio works."}</Txt>
-            <Button look="tinted" title="Remove" busy={clearing.busy} onPress={() => clearing.run(() => api("/samples", "DELETE")).then((ok) => void (ok && reload()))} style={{ minHeight: 40, paddingHorizontal: 16 }} />
+            <Txt size={14} tone="soft" style={{ flex: 1, lineHeight: 20 }}>{clearing.error ?? keeping.error ?? "These are examples to start with."}</Txt>
+            <Button look="quiet" title="Keep" busy={keeping.busy} disabled={clearing.busy} onPress={() => keeping.run(() => api("/samples", "PATCH", {})).then((ok) => void (ok && reload()))} style={{ minHeight: 40, paddingHorizontal: 12 }} />
+            <Button look="tinted" title="Remove" busy={clearing.busy} disabled={keeping.busy} onPress={() => clearing.run(() => api("/samples", "DELETE")).then((ok) => void (ok && reload()))} style={{ minHeight: 40, paddingHorizontal: 16 }} />
           </View>
         )}
         {recap.news && !q && !selection && <RecapBanner news={recap.news} onOpen={() => router.push(`/recap/${recap.news!.period}`)} onDismiss={recap.dismiss} />}
@@ -117,7 +119,7 @@ export default function Universe() {
 
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
-    examples: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, borderRadius: 18, backgroundColor: color.raised },
+    examples: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, borderRadius: 18, backgroundColor: color.raised },
     matches: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4 },
   }),
 );

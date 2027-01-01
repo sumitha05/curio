@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "version": "0.8.0",
-  "notes": "Speak your notes: tap the microphone in Quick Capture or in a note. New people start with a few examples, and an empty brain shows how to begin.",
-  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.8.0-t7WRKgBYFuNKijZfb1pOr8OfN6ECKm.apk",
-  "size": 38942265
+  "versionCode": 13,
+  "version": "0.8.1",
+  "notes": "The microphone starts as soon as you allow it. One button for photos. Signing out is instant. Keep or remove the example topics. The brain is never cut off.",
+  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.8.1-ZPL1KMyN9YRVmXzJL0ACfdAPqR9j0q.apk",
+  "size": 38945313
 }

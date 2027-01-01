@@ -1,9 +1,9 @@
-import { Bold, Check, Code, Heading1, Heading2, Heading3, Italic, KeyboardOff, Link, List, ListOrdered, ListTodo, type LucideIcon, Mic, Quote, SquareCode, Strikethrough, Underline, X } from "lucide-react-native";
+import { Bold, Check, Code, Heading1, Heading2, Heading3, ImagePlus, Italic, KeyboardOff, Link, List, ListOrdered, ListTodo, type LucideIcon, Mic, Quote, SquareCode, Strikethrough, Underline, X } from "lucide-react-native";
 import { type RefObject, useState } from "react";
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { EnrichedTextInputInstance, OnChangeStateEvent } from "react-native-enriched-html";
 import { makeStyles, useColor } from "@/lib/theme";
-import { PHOTO_BUTTONS } from "./Photos";
+import { AddImages } from "./Photos";
 import { IconButton } from "./Screen";
 import { Field } from "./ui";
 
@@ -67,9 +67,7 @@ export function NoteToolbar({ editor, state, selection, onPhoto, onSpeak, speaki
     <View style={styles.bar}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ alignItems: "center", paddingHorizontal: 6 }}>
         <Item label={speaking ? "Stop listening" : "Speak your note"} Icon={Mic} on={speaking} onPress={onSpeak} />
-        {PHOTO_BUTTONS.map(({ from, label, Icon }) => (
-          <Item key={from} label={label} Icon={Icon} onPress={() => onPhoto(from)} />
-        ))}
+        <AddImages onPick={onPhoto}>{(ask) => <Item label="Add an image" Icon={ImagePlus} onPress={ask} />}</AddImages>
         <View style={styles.divider} />
         {TOOLS.map(({ label, Icon, state: name, run }) => (
           <Item
