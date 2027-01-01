@@ -8,6 +8,7 @@ import { StackScreen } from "@/components/Screen";
 import { CARD_WIDTH, CardPreview, cardStyles, NoteCard, type Shape, SHAPES } from "@/components/ShareCard";
 import { Button, Loading, Notice, Txt } from "@/components/ui";
 import { api, ApiError, type ConceptDetail, imageSource, type Me, type Person, type Post, type SharedTopic, useApi } from "@/lib/api";
+import { SYNAPSE } from "@/lib/features";
 import { noteText } from "@/lib/note-text";
 import { sharePicture } from "@/lib/share";
 import { done } from "@/lib/touch";
@@ -21,13 +22,13 @@ export default function ShareNote() {
   const { data, error, reload } = useApi<ConceptDetail | SharedTopic | { post: Post }>(post ? `/posts/${post}` : shared ? `/shared/${concept}` : `/concepts/${concept}`);
   const { data: me, error: meError, reload: reloadMe } = useApi<Me>("/me");
   const own = !shared && !post;
-  const [way, setWay] = useState(to === "synapse" ? "synapse" : "picture");
+  const [way, setWay] = useState(SYNAPSE && to === "synapse" ? "synapse" : "picture");
 
   let written: Written | null = null;
   if (data && "post" in data) written = data.post;
   else if (data && me) {
     const entry = data.timeline.find((one) => one.id === note);
-    const by = "person" in data ? data.person : { name: me.name, handle: me.handle ?? "", avatar: me.avatar, color: me.brainColor, pro: me.pro };
+    const by = "person" in data ? data.person : { name: me.name, handle: me.handle ?? "", avatar: me.avatar, color: me.brainColor };
     if (entry) written = { topic: data.concept, html: entry.html, images: entry.images, by };
   }
   return (
@@ -39,7 +40,7 @@ export default function ShareNote() {
         }} />
       ) : (
         <>
-          {own && <Choice bare label="How to share" value={way} onChange={setWay} options={[{ value: "picture", label: "As a picture" }, { value: "synapse", label: "In Synapse" }]} />}
+          {SYNAPSE && own && <Choice bare label="How to share" value={way} onChange={setWay} options={[{ value: "picture", label: "As a picture" }, { value: "synapse", label: "In Synapse" }]} />}
           {own && way === "synapse" && data && "concept" in data ? <InSynapse written={written} concept={data.concept as ConceptDetail["concept"]} note={note!} me={me} /> : <AsPicture written={written} nameless={own && (!me.name || !me.handle)} />}
         </>
       )}

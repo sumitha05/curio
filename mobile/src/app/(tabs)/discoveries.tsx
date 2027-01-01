@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { ArrowRight, Plus, RotateCcw } from "lucide-react-native";
-import { useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { memo, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TypeBadge } from "@/components/Badges";
 import { Cover, DotArt } from "@/components/Dots";
@@ -37,6 +37,9 @@ export default function Discoveries() {
   return (
     <>
       <FlatList
+        initialNumToRender={6}
+        maxToRenderPerBatch={4}
+        windowSize={5}
         data={data ?? []}
         keyExtractor={(master) => master.id}
         contentContainerStyle={{ gap: 30, padding: EDGE, paddingTop: insets.top + 12, paddingBottom: tabBarSpace + 12 }}
@@ -119,11 +122,20 @@ function RabbitHoles({ holes, onStarted }: { holes: RabbitHole[]; onStarted: () 
       {holes.length === 0 && <Txt tone="muted">Nothing waiting. To keep something for later, tap + and choose “Explore later”.</Txt>}
       {problem && <Notice alert>{problem}</Notice>}
       {holes.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={HOLE + 12} style={{ marginHorizontal: -EDGE }} contentContainerStyle={{ gap: 12, paddingHorizontal: EDGE }}>
-          {holes.map((hole) => (
-            <Hole key={hole.id} hole={hole} busy={starting === hole.id} disabled={starting !== null} onStart={() => start(hole.id)} />
-          ))}
-        </ScrollView>
+        <FlatList
+          horizontal
+          data={holes}
+          extraData={starting}
+          keyExtractor={(hole) => hole.id}
+          initialNumToRender={3}
+          windowSize={5}
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={HOLE + 12}
+          style={{ marginHorizontal: -EDGE }}
+          contentContainerStyle={{ gap: 12, paddingHorizontal: EDGE }}
+          renderItem={({ item: hole }) => <Hole hole={hole} busy={starting === hole.id} disabled={starting !== null} onStart={() => start(hole.id)} />}
+        />
       )}
     </View>
   );
@@ -154,7 +166,7 @@ function Hole({ hole, busy, disabled, onStart }: { hole: RabbitHole; busy: boole
   );
 }
 
-function MasterTrail({ master }: { master: Discovery }) {
+const MasterTrail = memo(function MasterTrail({ master }: { master: Discovery }) {
   const color = useColor();
   const router = useRouter();
   const openTopic = useOpenTopic();
@@ -181,4 +193,4 @@ function MasterTrail({ master }: { master: Discovery }) {
       <Trail discoveries={master.discoveries} start={PICTURE / 2} width={width - 2 * EDGE} />
     </View>
   );
-}
+});

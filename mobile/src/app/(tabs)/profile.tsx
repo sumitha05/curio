@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Bell, CalendarDays, ChartNoAxesColumn, ChevronRight, Eye, Settings, Sparkles } from "lucide-react-native";
+import { Bell, CalendarDays, ChartNoAxesColumn, ChevronRight, Eye, HeartHandshake, Settings } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,7 +7,7 @@ import Svg, { Circle } from "react-native-svg";
 import { Avatar } from "@/components/People";
 import { ClockShade, IconButton } from "@/components/Screen";
 import { Button, Loading, Title, Txt } from "@/components/ui";
-import { type Me, type Progress, useApi } from "@/lib/api";
+import { type AppInfo, type Me, type Progress, useApi } from "@/lib/api";
 import { ZONE } from "@/lib/recap";
 import { useTabBarSpace } from "@/lib/tab-bar";
 import { useColor, useTheme } from "@/lib/theme";
@@ -20,6 +20,7 @@ export default function Profile() {
   const router = useRouter();
   const { data, error, reload } = useApi<Progress>(`/progress?zone=${ZONE}`);
   const { data: me, error: meError, reload: reloadMe } = useApi<Me>("/me");
+  const { data: app } = useApi<AppInfo>("/app");
   const space = useTabBarSpace();
   return (
     <>
@@ -47,9 +48,9 @@ export default function Profile() {
           <View style={{ borderRadius: 26, paddingVertical: 10, backgroundColor: color.panel }}>
             <Item icon={<Eye color={color.accent} size={23} />} title={me.isPublic ? "See your brain as others do" : "Share your brain"} value={me.isPublic ? "" : "Private"} onPress={() => router.push(me.isPublic && me.handle ? `/person/${me.handle}` : "/edit-profile")} />
             <Item icon={<CalendarDays color={color.accent} size={23} />} title="Recaps" onPress={() => router.push("/recaps")} />
-            <Item icon={<View style={{ width: 23, height: 23, borderRadius: 12, borderWidth: 1, borderColor: color.line, backgroundColor: me.brainColor ?? (scheme === "dark" ? color.onFill : color.fill) }} />} title="Brain colour" value={me.pro ? "" : "Pro"} onPress={() => router.push("/brain-color")} />
-            <Item icon={<ChartNoAxesColumn color={color.accent} size={23} />} title="Insights" value={me.pro ? "" : "Pro"} onPress={() => router.push("/insights")} />
-            <Item icon={<Sparkles color={color.accent} size={23} />} title="Curio Pro" value={me.pro ? "On" : ""} onPress={() => router.push("/pro")} />
+            <Item icon={<View style={{ width: 23, height: 23, borderRadius: 12, borderWidth: 1, borderColor: color.line, backgroundColor: me.brainColor ?? (scheme === "dark" ? color.onFill : color.fill) }} />} title="Brain colour" onPress={() => router.push("/brain-color")} />
+            <Item icon={<ChartNoAxesColumn color={color.accent} size={23} />} title="Insights" onPress={() => router.push("/insights")} />
+            {(app?.supportUrl || app?.sourceUrl) && <Item icon={<HeartHandshake color={color.accent} size={23} />} title="Support Curio" onPress={() => router.push("/support")} />}
           </View>
         )}
 
@@ -67,7 +68,7 @@ function Who({ me, topics }: { me: Me; topics?: number }) {
   const numbers = [[topics, "topic"], [me.followers, "follower"], [me.likes, "like"]] as const;
   return (
     <View style={{ alignItems: "center", gap: 20 }}>
-      <Avatar person={{ handle: me.handle ?? "", avatar: me.avatar, pro: me.pro, color: me.brainColor }} size={116} />
+      <Avatar person={{ handle: me.handle ?? "", avatar: me.avatar, color: me.brainColor }} size={116} />
       <View style={{ alignItems: "center", gap: 2 }}>
         <Title size={38} style={{ textAlign: "center" }}>{me.name || "Who are you?"}</Title>
         <Txt size={16} tone="muted">{me.handle ? `@${me.handle}` : "Add your name and a username"}</Txt>

@@ -5,6 +5,7 @@ import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGesture
 import Animated, { type SharedValue, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { Graph, GraphNode, Planet } from "@/lib/api";
+import { mainTopics, withChosen } from "@/lib/in-view";
 import { iosSpring } from "@/lib/motion";
 import { adrift, brainSurface, clarity, facing, lineBetween, type Place, type Pose, project, reachOf, REST, REST_TILT, topicLayer } from "@/lib/orbit";
 import { makeStyles, useColor } from "@/lib/theme";
@@ -38,9 +39,16 @@ export function BrainMap({ graph, selection, covered, space, orbit = NOBODY, onV
   const pose = useSharedValue<Pose>(REST); // how far the brain is turned, and everything with it
   const selectedId = selection?.id ?? null;
 
-  const { topics, lines, reach, size } = useMemo(() => {
+  const main = useMemo(() => mainTopics(graph.concepts, graph.relationships), [graph]);
+  const { reach, size } = useMemo(() => {
+    const reach = reachOf(main ? graph.concepts.filter((c) => main.has(c.id)) : graph.concepts, graph.brain);
+    // Touches only count inside the box, so it is big enough for whatever swings to the front.
+    return { reach, size: Math.max(reach.across, reach.up) * 3 };
+  }, [graph, main]);
+  const { topics, lines } = useMemo(() => {
+    const shown = withChosen(main, selectedId, graph.concepts, graph.relationships);
     const connected = new Set(graph.relationships.flatMap((r) => [r.source, r.target]));
-    const topics = graph.concepts.map((c) => ({ ...c, linked: c.isMaster || connected.has(c.id) }));
+    const topics = graph.concepts.filter((c) => !shown || shown.has(c.id)).map((c) => ({ ...c, linked: c.isMaster || connected.has(c.id) }));
     const places = new Map(topics.map((t) => [t.id, t]));
     const lines = [
       ...topics.filter((t) => t.isMaster).map((t) => ({ id: `brain-${t.id}`, ends: [t.id], from: brainSurface(t), to: placeOf(t) })),
@@ -50,10 +58,8 @@ export function BrainMap({ graph, selection, covered, space, orbit = NOBODY, onV
         return from && to && from !== to ? [{ id: r.id, ends: [r.source, r.target], from: placeOf(from), to: placeOf(to) }] : [];
       }),
     ];
-    const reach = reachOf(topics, graph.brain);
-    // Touches only count inside the box, so it is big enough for whatever swings to the front.
-    return { topics, lines, reach, size: Math.max(reach.across, reach.up) * 3 };
-  }, [graph]);
+    return { topics, lines };
+  }, [graph, main, selectedId]);
 
   // Everything in view with the brain in the middle, without shrinking it until it can't be read.
   // A chosen topic comes to the front and moves to the middle instead.

@@ -6,25 +6,8 @@ import { Heading, Txt } from "./ui";
 
 const DOTS = 24; // in the longest row
 
-/** A made-up brain, to show what Insights are before someone has them. */
-export const EXAMPLE: Insights = {
-  topics: 32,
-  tags: [
-    { tag: "space", count: 12 },
-    { tag: "design", count: 7 },
-    { tag: "food", count: 3 },
-  ],
-  hubs: [
-    { id: "1", title: "Octopus minds", links: 8 },
-    { id: "2", title: "Fermentation", links: 5 },
-  ],
-  alone: 4,
-  strongest: [{ id: "3", title: "Black holes", revisions: 5 }],
-  slipping: [{ id: "4", title: "Plate tectonics" }],
-};
-
-/** What a brain is made of, each part with how it is worked out. `example` can't be opened. */
-export function InsightsView({ data, example }: { data: Insights; example?: boolean }) {
+/** What a brain is made of, each part with how it is worked out. */
+export function InsightsView({ data }: { data: Insights }) {
   const color = useColor();
   const router = useRouter();
   const most = data.tags[0]?.count ?? 1;
@@ -40,7 +23,7 @@ export function InsightsView({ data, example }: { data: Insights; example?: bool
   const list = (topics: { id: string; title: string; about?: string }[]) => (
     <View>
       {topics.map((topic) => (
-        <Pressable key={topic.id} accessibilityRole={example ? "text" : "button"} disabled={example} onPress={() => router.push(`/concept/${topic.id}`)} style={({ pressed }) => ({ minHeight: 46, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.6 : 1 })}>
+        <Pressable key={topic.id} accessibilityRole="button" onPress={() => router.push(`/concept/${topic.id}`)} style={({ pressed }) => ({ minHeight: 46, flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.6 : 1 })}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color.accent }} />
           <Txt bold size={16} numberOfLines={1} style={{ flex: 1 }}>{topic.title}</Txt>
           {topic.about && <Txt size={13} tone="muted">{topic.about}</Txt>}

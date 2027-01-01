@@ -9,7 +9,7 @@ export async function PATCH(request: Request) {
   return api(request, async (userId, body) => {
     const text = (key: string) => (key in body ? str(body, key) : undefined);
     const problem = await editMe(userId, { name: text("name"), handle: text("handle"), bio: text("bio"), avatar: text("avatar"), brainColor: text("brainColor"), isPublic: "isPublic" in body ? body.isPublic === true : undefined });
-    return problem ? fail(problem, problem === "pro-needed" ? 402 : 400) : Response.json(await getMe(userId));
+    return problem ? fail(problem, 400) : Response.json(await getMe(userId));
   });
 }
 

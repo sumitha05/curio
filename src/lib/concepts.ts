@@ -3,6 +3,7 @@ import { and, arrayContains, asc, desc, eq, exists, gt, ilike, inArray, isNotNul
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { CONCEPT_STATUSES, type ConceptStatus, conceptImages, concepts, conceptSources, notes, relationships, sources, users } from "@/db/schema";
+import { checkPace, hasPhotoSpace } from "@/lib/limits";
 import { LED_TO_DISCOVER } from "@/lib/relationships";
 import { cleanNote, fromPlainText } from "@/lib/rich-text";
 import { cleanTags } from "@/lib/tags";
@@ -109,6 +110,9 @@ export async function listTags(userId: string) {
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
 }
 
+const TITLE_MAX = 200;
+const SHORT_MAX = 2000;
+
 export type Capture = {
   conceptId: string;
   title: string;
@@ -129,7 +133,9 @@ export type Capture = {
  * timeline and the source is added. Returns null when there is no title, and only the `duplicate` when it has to ask.
  */
 export async function captureConcept(userId: string, input: Capture) {
-  const { title, shortDescription, detailedNotes, isMaster, exploreLater } = input;
+  const { detailedNotes, isMaster, exploreLater } = input;
+  const title = input.title.slice(0, TITLE_MAX);
+  const shortDescription = input.shortDescription.slice(0, SHORT_MAX);
   if (!title && !isId(input.conceptId)) return null;
 
   const db = await getDb();
@@ -165,6 +171,7 @@ export async function captureConcept(userId: string, input: Capture) {
       })
       .where(eq(concepts.id, existing.id));
   } else {
+    await checkPace(userId, concepts);
     const [concept] = await db
       .insert(concepts)
       .values({ userId, title, shortDescription, tags: cleanTags(input.tags, known), status: toStatus(input.status), isMaster, exploreLater })
@@ -205,6 +212,7 @@ export async function captureConcept(userId: string, input: Capture) {
 }
 
 async function insertNote(userId: string, conceptId: string, body: string) {
+  await checkPace(userId, notes);
   const db = await getDb();
   const [note] = await db.insert(notes).values({ userId, conceptId, body }).returning({ id: notes.id });
   return note.id;
@@ -235,7 +243,7 @@ export async function editConcept(userId: string, id: string, { title, shortDesc
   const db = await getDb();
   const updated = await db
     .update(concepts)
-    .set({ title, shortDescription, isMaster, isPrivate, ...(tags && { tags: cleanTags(tags, await listTags(userId)) }), status: status === undefined ? undefined : toStatus(status), updatedAt: new Date() })
+    .set({ title: title?.slice(0, TITLE_MAX), shortDescription: shortDescription?.slice(0, SHORT_MAX), isMaster, isPrivate, ...(tags && { tags: cleanTags(tags, await listTags(userId)) }), status: status === undefined ? undefined : toStatus(status), updatedAt: new Date() })
     .where(and(eq(concepts.id, id), eq(concepts.userId, userId)))
     .returning({ id: concepts.id });
   if (updated.length > 0 && detailedNotes) await insertNote(userId, id, fromPlainText(detailedNotes));
@@ -352,7 +360,9 @@ export async function getConcept(userId: string, id: string) {
 const MAX_IMAGES = 60; // in one concept
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 
-export type ImageError = "not-found" | "image-invalid" | "image-limit";
+export const isJpeg = (bytes: Buffer) => bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
+export type ImageError = "not-found" | "image-invalid" | "image-limit" | "photo-space";
 
 /** The timeline entry for photos sent without one: the photos just before them, or a new entry. */
 async function photoEntry(userId: string, conceptId: string) {
@@ -371,8 +381,7 @@ async function photoEntry(userId: string, conceptId: string) {
 export async function addImage(userId: string, conceptId: string, base64: string, noteId = "", asCover = false): Promise<{ id: string } | { error: ImageError }> {
   if (!isId(conceptId)) return { error: "not-found" };
   const bytes = Buffer.from(base64, "base64");
-  const isJpeg = bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-  if (!isJpeg || bytes.length > MAX_IMAGE_BYTES) return { error: "image-invalid" };
+  if (!isJpeg(bytes) || bytes.length > MAX_IMAGE_BYTES) return { error: "image-invalid" };
 
   const db = await getDb();
   const [concept] = await db
@@ -381,6 +390,7 @@ export async function addImage(userId: string, conceptId: string, base64: string
     .where(and(eq(concepts.id, conceptId), eq(concepts.userId, userId)));
   if (!concept) return { error: "not-found" };
   if (concept.images >= MAX_IMAGES) return { error: "image-limit" };
+  if (!(await hasPhotoSpace(userId, bytes.length))) return { error: "photo-space" };
 
   let entry: string | null;
   if (asCover) {

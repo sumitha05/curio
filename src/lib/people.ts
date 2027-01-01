@@ -1,11 +1,10 @@
 import "server-only";
 import { and, asc, count, desc, eq, exists, gt, ilike, inArray, isNotNull, isNull, ne, not, or, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { isTester } from "@/auth";
 import { getDb } from "@/db";
-import { blocks, comments, conceptImages, concepts, follows, likes, notes, posts, reports, users } from "@/db/schema";
-import { captureConcept, covers, getConcept, getGraph, isId } from "@/lib/concepts";
-import { isColor, isPro } from "@/lib/pro";
+import { blocks, comments, conceptImages, concepts, follows, likes, notes, posts, profilePhotos, reports, users } from "@/db/schema";
+import { captureConcept, covers, getConcept, getGraph, isId, isJpeg } from "@/lib/concepts";
+import { SYNAPSE } from "@/lib/features";
 import { cleanNote } from "@/lib/rich-text";
 
 // Everything about seeing other people's brains. This is the only place that reads one person's topics for another,
@@ -13,6 +12,9 @@ import { cleanNote } from "@/lib/rich-text";
 
 const HANDLE = /^[a-z0-9_]{3,20}$/;
 const RESERVED = ["admin", "curio", "help", "support", "official", "team", "about", "privacy", "terms", "settings", "profile", "null", "undefined"];
+/** A brain can have any colour, written like #9b6bff. */
+const isColor = (value: string) => /^#[0-9a-f]{6}$/.test(value);
+
 const COMMENT_MAX = 1000;
 const COMMENTS_AT_ONCE = 20; // in ten minutes
 
@@ -34,15 +36,15 @@ async function seesPerson(viewer: string | null) {
 /** A topic can be seen when its owner can, and it is neither hidden nor waiting in Rabbit Holes. */
 const seesTopic = async (viewer: string | null) => and(eq(concepts.isPrivate, false), eq(concepts.exploreLater, false), await seesPerson(viewer));
 
-/** A note in Synapse can be seen by everyone who is signed in, unless its topic is "Only me" or one of them blocked the other. */
-const seesPost = async (viewer: string) => and(isNotNull(users.handle), eq(concepts.isPrivate, false), await notBlocked(viewer, users.id));
+/** A note in Synapse can be seen by everyone who is signed in, unless its topic is "Only me" or one of them blocked the other. While Synapse is on hold, nobody sees any. */
+const seesPost = async (viewer: string) => and(SYNAPSE ? undefined : sql`false`, isNotNull(users.handle), eq(concepts.isPrivate, false), await notBlocked(viewer, users.id));
 
 /** What is read to show who someone is. */
-const who = { handle: users.handle, name: users.name, avatar: users.avatar, plan: users.plan, planUntil: users.planUntil, brainColor: users.brainColor };
+const who = { handle: users.handle, name: users.name, avatar: users.avatar, brainColor: users.brainColor };
 const person = { id: users.id, bio: users.bio, ...who };
-type Row = { handle: string | null; name: string; avatar: string | null; plan: "free" | "pro"; planUntil: Date | null; brainColor: string | null };
-/** With Pro, someone's picture has a ring in the colour of their brain. */
-const shown = ({ handle, name, avatar, brainColor, ...rest }: Row) => ({ handle: handle ?? "", name, avatar, pro: isPro(rest), color: isPro(rest) ? brainColor : null });
+type Row = { handle: string | null; name: string; avatar: string | null; brainColor: string | null };
+/** Someone who picked a colour for their brain has a ring in it around their picture. App version 0.6.0 looks at `pro` for that. */
+const shown = ({ handle, name, avatar, brainColor }: Row) => ({ handle: handle ?? "", name, avatar, pro: brainColor !== null, color: brainColor });
 
 // ---------- your own profile
 
@@ -54,11 +56,10 @@ export async function getMe(userId: string) {
     db.select({ total: count() }).from(follows).where(eq(follows.followedId, userId)),
     getActivity(userId),
   ]);
-  const pro = isPro(me);
-  return { email: me.email, handle: me.handle, name: me.name, bio: me.bio, avatar: me.avatar, isPublic: me.isPublic, pro, proUntil: me.planUntil, canTryPro: isTester(me.email), brainColor: pro ? me.brainColor : null, likes: liked.total, followers: followed.total, unseen: activity.filter((one) => one.isNew).length };
+  return { email: me.email, handle: me.handle, name: me.name, bio: me.bio, avatar: me.avatar, isPublic: me.isPublic, pro: true, brainColor: me.brainColor, likes: liked.total, followers: followed.total, unseen: activity.filter((one) => one.isNew).length };
 }
 
-export type ProfileError = "name" | "handle" | "handle-taken" | "pro-needed";
+export type ProfileError = "name" | "handle" | "handle-taken";
 export type ProfileEdit = { name?: string; handle?: string; bio?: string; avatar?: string; isPublic?: boolean; brainColor?: string };
 
 export async function editMe(userId: string, edit: ProfileEdit): Promise<ProfileError | null> {
@@ -72,7 +73,6 @@ export async function editMe(userId: string, edit: ProfileEdit): Promise<Profile
   if (edit.isPublic && !(handle ?? me.handle)) return "handle";
   const color = edit.brainColor?.toLowerCase();
   const brainColor = color === undefined ? undefined : isColor(color) ? color : null;
-  if (brainColor && !isPro(me)) return "pro-needed";
   if (handle && handle !== me.handle) {
     const [taken] = await db.select({ id: users.id }).from(users).where(and(eq(users.handle, handle), ne(users.id, userId)));
     if (taken) return "handle-taken";
@@ -82,11 +82,44 @@ export async function editMe(userId: string, edit: ProfileEdit): Promise<Profile
   if (Object.values(changes).every((value) => value === undefined)) return null;
   try {
     await db.update(users).set(changes).where(eq(users.id, userId));
+    if (avatar !== undefined) await db.delete(profilePhotos).where(eq(profilePhotos.userId, userId)); // dots took its place
   } catch (error) {
     if (handle && handle !== me.handle) return "handle-taken"; // someone else was just faster
     throw error;
   }
   return null;
+}
+
+const PROFILE_PHOTO_MAX = 400 * 1024; // the app sends a small square
+
+/** Uses a photo, a base64 JPEG, as someone's picture. */
+export async function setProfilePhoto(userId: string, base64: string) {
+  const bytes = Buffer.from(base64, "base64");
+  if (!isJpeg(bytes) || bytes.length > PROFILE_PHOTO_MAX) return false;
+  const db = await getDb();
+  const photo = { id: crypto.randomUUID(), data: sql`decode(${bytes.toString("base64")}, 'base64')` };
+  await db.insert(profilePhotos).values({ userId, ...photo }).onConflictDoUpdate({ target: profilePhotos.userId, set: photo });
+  await db.update(users).set({ avatar: `photo:${photo.id}` }).where(eq(users.id, userId));
+  return true;
+}
+
+/** Someone's photo, for people who are signed in and not blocked. Its id is only known to those who were shown the person. */
+export async function getProfilePhoto(viewer: string, id: string): Promise<Buffer | null> {
+  if (!isId(id)) return null;
+  const db = await getDb();
+  const [photo] = await db
+    .select({ base64: sql<string>`encode(${profilePhotos.data}, 'base64')` })
+    .from(profilePhotos)
+    .innerJoin(users, eq(profilePhotos.userId, users.id))
+    .where(and(eq(profilePhotos.id, id), await notBlocked(viewer, users.id)));
+  return photo ? Buffer.from(photo.base64, "base64") : null;
+}
+
+/** The colour someone gave their brain. */
+export async function getBrainColor(userId: string) {
+  const db = await getDb();
+  const [user] = await db.select({ color: users.brainColor }).from(users).where(eq(users.id, userId));
+  return user?.color ?? null;
 }
 
 /** Deletes the account and everything in it. */
@@ -137,7 +170,7 @@ export async function getPerson(viewer: string | null, handle: string) {
   ]);
   return {
     person: { ...shown(found), bio: found.bio, likes: found.likes, followers: found.followers, following: visited.length > 0, mine: found.id === viewer },
-    brainColor: isPro(found) ? found.brainColor : null,
+    brainColor: found.brainColor,
     graph,
     topics: graph.concepts.map(({ id, title, shortDescription, isMaster, status, tags }) => ({ id, title, shortDescription, isMaster, status, tags, ...coverFor(id) })),
   };
@@ -434,7 +467,7 @@ export type PostError = "not-found" | "profile-needed" | "topic-private" | "too-
 
 /** Puts one of your notes in Synapse. */
 export async function addPost(userId: string, noteId: string): Promise<{ id: string } | PostError> {
-  if (!isId(noteId)) return "not-found";
+  if (!SYNAPSE || !isId(noteId)) return "not-found";
   const db = await getDb();
   const [[me], [note], [recent]] = await Promise.all([
     db.select({ handle: users.handle, name: users.name }).from(users).where(eq(users.id, userId)),
@@ -508,10 +541,11 @@ export async function getActivity(userId: string) {
   const copy = alias(concepts, "copy"); // the topic as it is in the other person's Rabbit Holes
   const topic = { conceptId: concepts.id, title: concepts.title };
   const open = await notBlocked(userId, users.id);
+  const given = (postId: typeof likes.postId | typeof comments.postId) => (SYNAPSE ? undefined : isNull(postId)); // not what was given in Synapse while it is on hold
   const [[me], liked, commented, saved, followed] = await Promise.all([
     db.select({ seenAt: users.activitySeenAt }).from(users).where(eq(users.id, userId)),
-    db.select({ id: likes.id, at: likes.createdAt, postId: likes.postId, ...topic, ...by }).from(likes).innerJoin(concepts, eq(likes.conceptId, concepts.id)).innerJoin(users, eq(likes.userId, users.id)).where(and(eq(concepts.userId, userId), open)).orderBy(desc(likes.createdAt)).limit(50),
-    db.select({ id: comments.id, at: comments.createdAt, body: comments.body, postId: comments.postId, ...topic, ...by }).from(comments).innerJoin(concepts, eq(comments.conceptId, concepts.id)).innerJoin(users, eq(comments.userId, users.id)).where(and(eq(concepts.userId, userId), ne(comments.userId, userId), open)).orderBy(desc(comments.createdAt)).limit(50),
+    db.select({ id: likes.id, at: likes.createdAt, postId: likes.postId, ...topic, ...by }).from(likes).innerJoin(concepts, eq(likes.conceptId, concepts.id)).innerJoin(users, eq(likes.userId, users.id)).where(and(eq(concepts.userId, userId), open, given(likes.postId))).orderBy(desc(likes.createdAt)).limit(50),
+    db.select({ id: comments.id, at: comments.createdAt, body: comments.body, postId: comments.postId, ...topic, ...by }).from(comments).innerJoin(concepts, eq(comments.conceptId, concepts.id)).innerJoin(users, eq(comments.userId, users.id)).where(and(eq(concepts.userId, userId), ne(comments.userId, userId), open, given(comments.postId))).orderBy(desc(comments.createdAt)).limit(50),
     db.select({ id: copy.id, at: copy.savedAt, ...topic, ...by }).from(copy).innerJoin(concepts, eq(copy.savedFromId, concepts.id)).innerJoin(users, eq(copy.userId, users.id)).where(and(eq(concepts.userId, userId), isNotNull(copy.savedAt), open)).orderBy(desc(copy.savedAt)).limit(50),
     db.select({ id: follows.id, at: follows.createdAt, ...by }).from(follows).innerJoin(users, eq(follows.userId, users.id)).where(and(eq(follows.followedId, userId), open)).orderBy(desc(follows.createdAt)).limit(50),
   ]);

@@ -1,6 +1,7 @@
+import { Image } from "expo-image";
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";
-import { api, type Person } from "@/lib/api";
+import { api, avatarSource, type Person } from "@/lib/api";
 import { DOT_SET } from "@/lib/halftone";
 import { isHex, shine } from "@/lib/color";
 import { useColor } from "@/lib/theme";
@@ -10,20 +11,21 @@ import { BottomSheet } from "./BottomSheet";
 import { DotArt } from "./Dots";
 import { Button, Notice, Title, Txt } from "./ui";
 
-/** Someone's picture: the dots they chose, or ones made from their handle. With Pro it has a ring in the colour of their brain. */
-export function Avatar({ person, size: whole }: { person: Pick<Person, "handle" | "avatar"> & { pro?: boolean; color?: string | null }; size: number }) {
+/** Someone's picture: their photo, the dots they chose, or ones made from their handle. It has a ring in the colour they picked for their brain. `preview` is a photo on this phone that is not saved yet. */
+export function Avatar({ person, size: whole, preview }: { person: Pick<Person, "handle" | "avatar"> & { color?: string | null }; size: number; preview?: string }) {
   const color = useColor();
-  const ring = person.color && isHex(person.color) ? person.color : color.accent;
-  const { glow, lift } = shine(ring, color.bg);
+  const ring = person.color && isHex(person.color) ? person.color : null;
   const line = Math.max(2, Math.round(whole / 24));
-  const size = person.pro ? whole - 4 * line : whole; // the ring, and as much space inside it
+  const size = ring ? whole - 4 * line : whole; // the ring, and as much space inside it
+  const photo = preview ? { uri: preview } : avatarSource(person.avatar);
   const chosen = DOT_SET.find(({ id }) => id === person.avatar);
   const picture = (
     <View style={{ width: size, height: size, overflow: "hidden", borderRadius: size / 2, backgroundColor: color.tint }}>
-      <DotArt words={chosen?.words ?? (person.handle || "someone")} form={chosen?.form} width={size} height={size} gap={Math.max(5, size / 11)} color={color.accent} />
+      {photo ? <Image source={photo} contentFit="cover" transition={120} style={{ width: size, height: size }} /> : <DotArt words={chosen?.words ?? (person.handle || "someone")} form={chosen?.form} width={size} height={size} gap={Math.max(5, size / 11)} color={color.accent} />}
     </View>
   );
-  if (!person.pro) return picture;
+  if (!ring) return picture;
+  const { glow, lift } = shine(ring, color.bg);
   return <View style={{ width: whole, height: whole, alignItems: "center", justifyContent: "center", borderRadius: whole / 2, borderWidth: line, borderColor: ring, boxShadow: lift > 0 ? `0 0 ${3 * line}px ${line / 2}px ${glow}` : undefined }}>{picture}</View>;
 }
 

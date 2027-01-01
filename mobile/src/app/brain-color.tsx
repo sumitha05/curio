@@ -9,14 +9,13 @@ import { Avatar } from "@/components/People";
 import { StackScreen } from "@/components/Screen";
 import { Button, Field, Loading, Notice, Txt } from "@/components/ui";
 import { api, type Me, useApi } from "@/lib/api";
-import { fromHsv, inkOn, isHex, shine, toHsv } from "@/lib/color";
+import { BRAIN_COLORS, fromHsv, inkOn, isHex, shine, toHsv } from "@/lib/color";
 import { type Pose, REST } from "@/lib/orbit";
-import { BRAIN_COLORS } from "@/lib/pro";
 import { useColor, useTheme } from "@/lib/theme";
 import { done, tick } from "@/lib/touch";
 import { useAction } from "@/lib/use-action";
 
-/** Chooses the colour of your brain. Everyone can try them on, and keeping one needs Pro. */
+/** Chooses the colour of your brain. */
 export default function BrainColor() {
   const { data: me, error, reload } = useApi<Me>("/me");
   if (me) return <Picker me={me} />;
@@ -46,7 +45,6 @@ function Picker({ me }: { me: Me }) {
   }
 
   async function keep() {
-    if (!me.pro) return router.push("/pro");
     if (!(await run(() => api("/me", "PATCH", { brainColor: picked })))) return;
     done();
     router.back();
@@ -76,7 +74,7 @@ function Picker({ me }: { me: Me }) {
         setTyped(null);
       }} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <Avatar person={{ handle: me.handle ?? "", avatar: me.avatar, pro: true, color: picked || null }} size={56} />
+        <Avatar person={{ handle: me.handle ?? "", avatar: me.avatar, color: picked || null }} size={56} />
         <Txt size={14} tone="soft" style={{ flex: 1 }}>{picked && shine(picked, color.bg).lift > 0 ? "This one is hard to see here, so your brain glows a little." : "Visitors see this colour too, and your picture gets a ring to match."}</Txt>
         <Field accessibilityLabel="Colour code" autoCapitalize="none" autoCorrect={false} maxLength={7} value={typed ?? (picked || own)} onChangeText={(text) => {
           const hex = `#${text.replace(/[^0-9a-f]/gi, "").toLowerCase()}`;
@@ -85,7 +83,7 @@ function Picker({ me }: { me: Me }) {
         }} onBlur={() => setTyped(null)} style={{ width: 106, textAlign: "center" }} />
       </View>
       {error && <Notice alert>{error}</Notice>}
-      <Button look="primary" title={me.pro ? "Use this colour" : "Get Pro to keep it"} busy={busy} disabled={picked === (me.brainColor ?? "")} onPress={keep} />
+      <Button look="primary" title="Use this colour" busy={busy} disabled={picked === (me.brainColor ?? "")} onPress={keep} />
     </StackScreen>
   );
 }

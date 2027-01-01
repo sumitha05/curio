@@ -12,10 +12,10 @@ export const users = pgTable("users", {
   handle: text("handle").unique(),
   name: text("name").notNull().default(""),
   bio: text("bio").notNull().default(""),
-  avatar: text("avatar"), // a dot pattern from the app's set
+  avatar: text("avatar"), // a dot pattern from the app's set, or "photo:" with the id of their photo
   isPublic: boolean("is_public").notNull().default(false),
   activitySeenAt: timestamp("activity_seen_at", { withTimezone: true }).notNull().defaultNow(),
-  // What is paid for (see lib/pro.ts). Without an end, it lasts.
+  // Not used: everything in Curio is free.
   plan: text("plan").$type<"free" | "pro">().notNull().default("free"),
   planUntil: timestamp("plan_until", { withTimezone: true }),
   brainColor: text("brain_color"),
@@ -52,9 +52,17 @@ export const concepts = pgTable("concepts", {
   revisions: integer("revisions").notNull().default(0),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-});
+}, (t) => [index("concepts_user").on(t.userId, t.updatedAt), index("concepts_saved_from").on(t.savedFromId)]);
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+// The photo someone uses as their picture. A new one gets a new id, so phones never show an old one.
+export const profilePhotos = pgTable("profile_photos", {
+  id: id(),
+  userId: userId().unique(),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+});
 
 // A concept's timeline: what was written about it, and when. The body is a small kind of HTML (see lib/rich-text.ts),
 // and is empty for an entry with only photos.
@@ -68,7 +76,7 @@ export const notes = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("notes_concept").on(t.conceptId)],
+  (t) => [index("notes_concept").on(t.conceptId), index("notes_user").on(t.userId, t.createdAt)],
 );
 
 // Photos in a concept's timeline, always JPEG. They live in their own table so lists never load them.
@@ -82,7 +90,7 @@ export const conceptImages = pgTable(
     data: bytea("data").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("concept_images_concept").on(t.conceptId)],
+  (t) => [index("concept_images_concept").on(t.conceptId), index("concept_images_user").on(t.userId), index("concept_images_note").on(t.noteId)],
 );
 
 export const relationships = pgTable(
@@ -99,6 +107,8 @@ export const relationships = pgTable(
   (t) => [
     check("relationships_no_self_link", sql`${t.sourceConceptId} <> ${t.targetConceptId}`),
     unique("relationships_no_duplicates").on(t.sourceConceptId, t.targetConceptId, t.relationshipType),
+    index("relationships_user").on(t.userId),
+    index("relationships_target").on(t.targetConceptId),
   ],
 );
 

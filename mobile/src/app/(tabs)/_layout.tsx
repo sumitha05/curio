@@ -6,6 +6,7 @@ import Animated, { interpolate, type SharedValue, useAnimatedStyle, useDerivedVa
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnUI } from "react-native-worklets";
 import { Txt } from "@/components/ui";
+import { SYNAPSE } from "@/lib/features";
 import { TAB_GLIDE } from "@/lib/motion";
 import { useReminderTaps } from "@/lib/revision";
 import { TAB_BAR_HEIGHT, tabBarBottom } from "@/lib/tab-bar";
@@ -22,7 +23,7 @@ const TABS = {
   profile: { label: "Profile", labelWidth: 42, iconSpace: 0, Icon: CircleUserRound },
 };
 
-const NAMES = Object.keys(TABS) as (keyof typeof TABS)[];
+const NAMES = (Object.keys(TABS) as (keyof typeof TABS)[]).filter((name) => SYNAPSE || name !== "synapse");
 
 const MARGIN = 16;
 const GAP = 10; // between the tabs and the Quick Capture button
@@ -191,9 +192,12 @@ export default function TabsLayout() {
   useReminderTaps();
   return (
     <CurioTabs backBehavior="initialRoute">
-      {NAMES.map((name) => (
+      {NAMES.filter((name) => name !== "synapse").map((name) => (
         <CurioTabs.Screen key={name} name={name} />
       ))}
+      <CurioTabs.Protected guard={SYNAPSE}>
+        <CurioTabs.Screen name="synapse" />
+      </CurioTabs.Protected>
     </CurioTabs>
   );
 }

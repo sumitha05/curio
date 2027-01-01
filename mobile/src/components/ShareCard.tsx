@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useState } from "react";
 import { Image, type ImageURISource, type ViewInstance, Text, View } from "react-native";
+import { avatarSource } from "@/lib/api";
 import { inkOn } from "@/lib/color";
 import { DOT_SET } from "@/lib/halftone";
 import { font, useColor } from "@/lib/theme";
@@ -43,12 +44,13 @@ export { Words as CardWords };
 /** Who it is from, and Curio's mark. */
 export function CardFoot({ author, look }: { author: Author; look: CardStyle }) {
   const art = DOT_SET.find(({ id }) => id === author.avatar);
+  const photo = avatarSource(author.avatar);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
       {author.name !== "" && (
         <>
           <View style={{ width: 38, height: 38, overflow: "hidden", borderRadius: 19, backgroundColor: `${look.dots}26` }}>
-            <DotArt words={art?.words ?? (author.handle || "someone")} form={art?.form} width={38} height={38} gap={5} color={look.dots} />
+            {photo ? <Image source={photo} resizeMode="cover" style={{ width: 38, height: 38 }} /> : <DotArt words={art?.words ?? (author.handle || "someone")} form={art?.form} width={38} height={38} gap={5} color={look.dots} />}
           </View>
           <View style={{ flex: 1 }}>
             <Words bold size={15} lines={1} color={look.ink}>{author.name}</Words>

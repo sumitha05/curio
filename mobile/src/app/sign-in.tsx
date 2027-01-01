@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { ScrollView, useWindowDimensions, View } from "react-native";
+import { Linking, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Brain } from "@/components/Brain";
 import { Logo } from "@/components/Logo";
 import { Button, Notice, Title, Txt } from "@/components/ui";
-import { ApiError, messageFor } from "@/lib/api";
+import { ApiError, messageFor, SITE } from "@/lib/api";
 import { type Method, useSession } from "@/lib/session";
 import { type Pose, REST } from "@/lib/orbit";
 import { useColor } from "@/lib/theme";
@@ -47,6 +47,9 @@ export default function SignIn() {
           {error && <Notice alert>{error}</Notice>}
           <Button look="primary" title="Continue with Google" busy={busy === "google"} disabled={busy !== null} onPress={() => start("google")} />
           <Button look="tinted" title="Continue with GitHub" busy={busy === "github"} disabled={busy !== null} onPress={() => start("github")} />
+          <Txt size={13} tone="muted" style={{ textAlign: "center", lineHeight: 20 }}>
+            By continuing, you agree to the <Txt size={13} tone="accent" accessibilityRole="link" onPress={() => Linking.openURL(`${SITE}/terms`)}>terms</Txt> and the <Txt size={13} tone="accent" accessibilityRole="link" onPress={() => Linking.openURL(`${SITE}/privacy`)}>privacy policy</Txt>.
+          </Txt>
         </View>
       </ScrollView>
     </SafeAreaView>

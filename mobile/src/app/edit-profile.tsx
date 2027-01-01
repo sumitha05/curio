@@ -8,6 +8,7 @@ import { Button, Field, Label, Loading, Notice, Txt } from "@/components/ui";
 import { api, type Me, useApi } from "@/lib/api";
 import { useAskBeforeClosing } from "@/lib/ask-before-closing";
 import { DOT_SET } from "@/lib/halftone";
+import { type Photo, pickPortrait, uploadPortrait } from "@/lib/photos";
 import { useColor } from "@/lib/theme";
 import { done, tick } from "@/lib/touch";
 import { useAction } from "@/lib/use-action";
@@ -34,32 +35,52 @@ function Editor({ me }: { me: Me }) {
   const [handle, setHandle] = useState(me.handle ?? "");
   const [bio, setBio] = useState(me.bio);
   const [avatar, setAvatar] = useState(me.avatar ?? "");
+  const [photo, setPhoto] = useState<Photo | null>(null); // chosen here and not sent yet
+  const [noPhotos, setNoPhotos] = useState(false);
   const [isPublic, setPublic] = useState(me.isPublic);
   const { busy, error, run } = useAction();
-  const changed = name !== me.name || handle !== (me.handle ?? "") || bio !== me.bio || avatar !== (me.avatar ?? "") || isPublic !== me.isPublic;
+  const changed = name !== me.name || handle !== (me.handle ?? "") || bio !== me.bio || photo !== null || avatar !== (me.avatar ?? "") || isPublic !== me.isPublic;
   const allowClose = useAskBeforeClosing(changed, "Close without saving?", "Your changes will be lost.");
 
   async function save() {
     // Only what changed is sent, so an unfinished part doesn't stop the rest.
-    const body = { ...(name !== me.name && { name }), ...(handle !== (me.handle ?? "") && { handle }), ...(bio !== me.bio && { bio }), ...(avatar !== (me.avatar ?? "") && { avatar }), isPublic };
-    if (!(await run(() => api("/me", "PATCH", body)))) return;
+    const body = { ...(name !== me.name && { name }), ...(handle !== (me.handle ?? "") && { handle }), ...(bio !== me.bio && { bio }), ...(!photo && avatar !== (me.avatar ?? "") && { avatar }), isPublic };
+    const sent = await run(async () => {
+      if (photo) await uploadPortrait(photo);
+      await api("/me", "PATCH", body);
+    });
+    if (!sent) return;
     done();
     allowClose();
     router.back();
   }
 
+  async function choosePhoto() {
+    setNoPhotos(false);
+    try {
+      const picked = await pickPortrait();
+      if (picked) setPhoto(picked);
+    } catch {
+      setNoPhotos(true);
+    }
+  }
+
+  const hasPhoto = photo !== null || avatar.startsWith("photo:");
   return (
     <StackScreen title="Your profile" action={<Button look="primary" title="Save" busy={busy} disabled={!changed} onPress={save} style={{ minHeight: 44 }} />}>
       {error && <Notice alert>{error}</Notice>}
       <View style={{ alignItems: "center" }}>
-        <Avatar person={{ handle, avatar: avatar || null, pro: me.pro, color: me.brainColor }} size={112} />
+        <Avatar person={{ handle, avatar: avatar || null, color: me.brainColor }} size={112} preview={photo?.uri} />
       </View>
+      {noPhotos && <Notice alert>Your photos couldn’t be opened.</Notice>}
+      <Button look="tinted" title={hasPhoto ? "Change photo" : "Use a photo"} disabled={busy} onPress={choosePhoto} style={{ alignSelf: "center" }} />
       <ScrollView horizontal accessibilityRole="radiogroup" accessibilityLabel="Your picture" showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
         {[{ id: "", name: "From your username" }, ...DOT_SET].map((one) => {
-          const on = one.id === avatar;
+          const on = !photo && one.id === avatar;
           return (
             <Pressable key={one.id} accessibilityRole="radio" accessibilityLabel={one.name} accessibilityState={{ checked: on }} onPress={() => {
               tick();
+              setPhoto(null);
               setAvatar(one.id);
             }}>
               <Avatar person={{ handle, avatar: one.id || null }} size={56} />

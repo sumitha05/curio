@@ -4,6 +4,7 @@ import * as SystemUI from "expo-system-ui";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { UpdatePrompt } from "@/components/UpdatePrompt";
+import { SYNAPSE } from "@/lib/features";
 import { RevisionProvider } from "@/lib/revision";
 import { SessionProvider, useSession } from "@/lib/session";
 import { UpdateProvider } from "@/lib/update";
@@ -61,6 +62,10 @@ function Screens() {
         <Stack.Screen name="cover" options={{ presentation: "formSheet", sheetAllowedDetents: [0.7], sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
         <Stack.Screen name="note" />
         <Stack.Screen name="revise/[id]" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!session && SYNAPSE} redirectTo="(tabs)">
+        <Stack.Screen name="new-post" />
+        <Stack.Screen name="post/[id]" />
       </Stack.Protected>
       <Stack.Protected guard={!session} redirectTo="(tabs)">
         <Stack.Screen name="sign-in" options={{ animation: "fade" }} />

@@ -14,6 +14,7 @@ import { IconButton } from "@/components/Screen";
 import { TopicSheet } from "@/components/TopicSheet";
 import { Empty, Loading, Notice, Txt } from "@/components/ui";
 import { api, type ConceptCard as Concept, type Graph, messageFor, type Person, useApi } from "@/lib/api";
+import { SYNAPSE } from "@/lib/features";
 import { randomTopic } from "@/lib/random-topic";
 import { shareLink } from "@/lib/share";
 import { useColor } from "@/lib/theme";
@@ -121,7 +122,7 @@ export default function Visit() {
               options={[
                 { value: "brain", label: "Brain" },
                 { value: "topics", label: data.topics.length === 1 ? "1 topic" : `${data.topics.length} topics` },
-                { value: "posts", label: "Posts" },
+                ...(SYNAPSE ? [{ value: "posts" as const, label: "Posts" }] : []),
               ]}
             />
           </View>

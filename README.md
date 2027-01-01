@@ -21,7 +21,8 @@ Hosted on Vercel, with a Neon Postgres database. Set these in the Vercel project
 2. `AUTH_SECRET`, plus the keys for at least one sign-in method:
    - `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`: a GitHub OAuth app, callback URL `<your site>/api/auth/callback/github`.
    - `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`: a Google OAuth web client, redirect URI `<your site>/api/auth/callback/google`.
-3. `ALLOWED_EMAILS`: comma-separated emails that may sign in. If it is empty, nobody can.
+3. `ALLOWED_EMAILS`: `*` lets everyone sign in, or give a comma-separated list of emails. If it is empty, nobody can.
+4. Optional: `SUPPORT_URL`, `SOURCE_URL` and `CONTACT_EMAIL`, which the app, the privacy page and the terms show.
 
 Each production deploy runs new database migrations before building (`vercel-build` in `package.json`).
 
@@ -33,6 +34,6 @@ After changing `src/db/schema.ts`, run `npm run db:generate` to create a migrati
 - Milestone 2 (done): connect concepts with named relationships (edit, remove, custom types) and the Brain graph (`/universe`) with automatic layout, search and focus, and a detail panel.
 - Milestone 3 (in progress): Master and Child topics, and Curios (`/discoveries`) listing what each Master topic led to. From 10 Master topics on, Curio suggests one to revise (`src/lib/revision.ts`), and the app reminds you with a notification. Topics saved with “Explore later” wait in Rabbit Holes, on the same page, until they are started. What is written about a topic is kept as dated notes with images (`notes`), as a small kind of HTML that both editors share (`src/lib/rich-text.ts`). A topic can have tags and a type (Verified, Proposed or Personal view), and its page saves changes by itself (`src/lib/use-auto-save.ts`).
 - Milestone 4 (in progress): the Android app, built with Expo in `mobile/`. iOS comes later from the same code.
-- Milestone 5 (in progress): people. Profiles, visiting and following brains, comments, likes, blocking and reporting (`src/lib/people.ts` is the only place that reads another person's things), the public feed Synapse, note cards, monthly and yearly recaps (`src/lib/recap.ts`), and Curio Pro, which can't be bought yet (`src/lib/pro.ts`).
+- Milestone 5 (in progress): people. Profiles, visiting and following brains, comments, likes, blocking and reporting (`src/lib/people.ts` is the only place that reads another person's things), note cards, and monthly and yearly recaps (`src/lib/recap.ts`). The public feed, Synapse, is on hold: its code is here, and a switch on each side hides it (`src/lib/features.ts`, `mobile/src/lib/features.ts`).
 
 The whole data model from the brief is already in `src/db/schema.ts`.

@@ -24,9 +24,6 @@ export function isAllowed(email: string) {
   return allowed.includes("*") || allowed.includes(email);
 }
 
-/** Whether someone is on the list by name, and not only because it is open to everyone. They may try Pro before it can be bought. */
-export const isTester = (email: string) => allowed.includes(email) || env.NODE_ENV !== "production";
-
 /**
  * An account is found by its email, whichever way someone signs in, so the provider
  * must confirm that the email really belongs to them.

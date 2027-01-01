@@ -1,12 +1,12 @@
 import * as Application from "expo-application";
 import { useRouter } from "expo-router";
-import { Ban, ChevronRight } from "lucide-react-native";
+import { Ban, ChevronRight, ShieldCheck } from "lucide-react-native";
 import { Alert, Linking, Switch, View } from "react-native";
 import { Choice } from "@/components/Choice";
 import { Row } from "@/components/People";
 import { StackScreen } from "@/components/Screen";
 import { Button, Heading, Notice, Txt } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, SITE } from "@/lib/api";
 import { useRevision } from "@/lib/revision";
 import { useSession } from "@/lib/session";
 import { type Look, useColor, useTheme } from "@/lib/theme";
@@ -91,6 +91,7 @@ export default function Settings() {
           <Heading>Account</Heading>
           {session?.email && <Txt tone="muted">{`Signed in as ${session.email}`}</Txt>}
           <Row icon={<Ban color={color.accent} size={22} />} title="Blocked people" end={<ChevronRight color={color.muted} size={20} />} onPress={() => router.push("/blocked")} />
+          <Row icon={<ShieldCheck color={color.accent} size={22} />} title="Privacy policy" end={<ChevronRight color={color.muted} size={20} />} onPress={() => Linking.openURL(`${SITE}/privacy`)} />
           {remove.error && <Notice alert>{remove.error}</Notice>}
           <Button title="Sign out" onPress={signOut} />
           <Button look="quiet" title="Delete account" busy={remove.busy} onPress={confirmDelete} />

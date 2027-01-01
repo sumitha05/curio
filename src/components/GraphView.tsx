@@ -9,6 +9,7 @@ import { Badges } from "@/components/Badges";
 import { findable } from "@/lib/tags";
 import { Brain } from "@/components/Brain";
 import { BRAIN, layoutGraph, NODE_HEIGHT, nodeWidth, randomTopic } from "@/lib/graph";
+import { mainTopics, withChosen } from "@/lib/in-view";
 import { adrift, BRAIN_LAYER, brainSurface, clarity, facing, lineBetween, lineLayer, type Pose, project, reachOf, REST, REST_TILT, topicLayer } from "@/lib/orbit";
 
 export type GraphConcept = { id: string; title: string; shortDescription: string; isMaster: boolean; exploreLater: boolean; status: string; tags: string[]; images: string[] };
@@ -28,10 +29,17 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
   const selectedId = selection?.id ?? null;
 
   const byId = useMemo(() => new Map(concepts.map((c) => [c.id, c])), [concepts]);
-  const { topics, lines, reach } = useMemo(() => {
+  const { all, reach, main } = useMemo(() => {
     const places = layoutGraph(concepts, relationships);
     const connected = new Set(relationships.flatMap((r) => [r.source, r.target]));
-    const topics = concepts.map((c) => ({ ...c, ...places.get(c.id)!, width: nodeWidth(c), height: NODE_HEIGHT, connected: c.isMaster || connected.has(c.id) }));
+    const all = concepts.map((c) => ({ ...c, ...places.get(c.id)!, width: nodeWidth(c), height: NODE_HEIGHT, connected: c.isMaster || connected.has(c.id) }));
+    const main = mainTopics(concepts, relationships);
+    return { all, main, reach: reachOf(main ? all.filter((c) => main.has(c.id)) : all, BRAIN) };
+  }, [concepts, relationships]);
+  const { topics, lines } = useMemo(() => {
+    const shown = withChosen(main, selectedId, all, relationships);
+    const topics = all.filter((c) => !shown || shown.has(c.id));
+    const places = new Map(topics.map((t) => [t.id, t]));
     const lines = [
       ...topics.filter((t) => t.isMaster).map((t) => ({ id: `brain-${t.id}`, ends: [t.id], from: brainSurface(t), to: t, type: "" })),
       ...relationships.flatMap((r) => {
@@ -40,8 +48,8 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
         return from && to && from !== to ? [{ id: r.id, ends: [r.source, r.target], from, to, type: r.type.toLowerCase() }] : [];
       }),
     ];
-    return { topics, lines, reach: reachOf(topics, BRAIN) };
-  }, [concepts, relationships]);
+    return { topics, lines };
+  }, [all, main, relationships, selectedId]);
 
   // Everything turns with the brain. This runs for every frame, so it changes the page directly.
   const parts = useRef(new Map<string, HTMLElement>()); // by their `data-part`
@@ -242,6 +250,7 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
             </ul>
           )}
         </div>
+        {main && <p className="text-sm text-muted">{`Showing the ${main.size} most connected of ${concepts.length} topics.`}</p>}
         <p className="ml-auto hidden text-xs text-muted md:block">
           {concepts.filter((c) => !c.exploreLater).length} concepts · {relationships.length} connections · dashed = not connected yet
         </p>

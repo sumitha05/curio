@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signIn, signInMethods } from "@/auth";
 import { Logo } from "@/components/Logo";
@@ -11,11 +12,11 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
       <div className="flex w-full max-w-sm flex-col gap-6">
         <Logo className="h-44 self-start text-accent" />
         <h1 className="display text-[76px] leading-[80px]">Curio</h1>
-        <p className="text-lg leading-6 text-soft">Make curiosity visible, interconnected and reusable.</p>
+        <p className="text-lg leading-6 text-soft">Keep what you find, connect it to what you know, and see it grow into a brain of your own.</p>
         {error && (
           <p role="alert" className="notice">
             {error === "AccessDenied"
-              ? "Curio is invite-only for now, and that email isn’t on the list. Try another account, or ask for an invite."
+              ? "That account can’t be used here. Try another one, and make sure its email address is confirmed."
               : "Sign-in didn’t work. Please try again."}
           </p>
         )}
@@ -38,6 +39,9 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         ) : (
           <p className="notice">Sign-in is not set up yet. Add the AUTH_ variables from .env.example.</p>
         )}
+        <p className="text-sm text-muted">
+          By continuing, you agree to the <Link href="/terms" className="text-accent underline">terms</Link> and the <Link href="/privacy" className="text-accent underline">privacy policy</Link>.
+        </p>
       </div>
     </div>
   );

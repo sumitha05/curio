@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Users } from "lucide-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +11,7 @@ import { IconButton } from "@/components/Screen";
 import { TopicSheet } from "@/components/TopicSheet";
 import { Empty, Field, Loading, Notice, Title, Txt } from "@/components/ui";
 import { type Graph, messageFor, type Orbit, useApi } from "@/lib/api";
+import { mainTopics } from "@/lib/in-view";
 import { randomTopic } from "@/lib/random-topic";
 import { useRecapNews } from "@/lib/recap";
 import { useTabBarSpace } from "@/lib/tab-bar";
@@ -31,6 +32,7 @@ export default function Universe() {
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const matches = q ? (data?.concepts ?? []).filter((c) => findable(c, q)).slice(0, 6) : [];
+  const main = useMemo(() => data && mainTopics(data.concepts, data.relationships), [data]);
   const selected = data?.concepts.find((c) => c.id === selection?.id);
 
   const select = useCallback((id: string | null) => setSelection(id ? { id } : null), []);
@@ -88,6 +90,7 @@ export default function Universe() {
             )}
           </View>
         )}
+        {main && !q && !selection && !recap.news && <Txt size={13} tone="muted">{`Showing the ${main.size} most connected of ${data!.concepts.length} topics. Search to reach any other.`}</Txt>}
         {data && error ? <Notice alert>{messageFor(error)}</Notice> : null}
         {recap.news && !q && !selection && <RecapBanner news={recap.news} onOpen={() => router.push(`/recap/${recap.news!.period}`)} onDismiss={recap.dismiss} />}
       </View>

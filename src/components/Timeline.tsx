@@ -11,6 +11,7 @@ export type Entry = { id: string; at: string; html: string; images: string[] };
 
 const ERRORS: Record<string, string> = {
   "image-limit": "This topic has all the images it can hold (60).",
+  "photo-space": "Your photos have filled the space Curio has for them. Delete some to add more.",
   "image-invalid": "That image couldn’t be used. Try a different one.",
   "not-found": "This topic no longer exists.",
 };

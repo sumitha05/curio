@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { decode, encode } from "next-auth/jwt";
 import { isAllowed } from "@/auth";
+import { LimitError } from "@/lib/limits";
 import { authConfigured, getUserId, userIdForEmail } from "@/lib/user";
 
 // How the phone app signs in. Google does not allow its sign-in inside an app, so:
@@ -83,7 +84,10 @@ export async function api(request: Request, handler: (userId: string, body: Body
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return fail("bad-request", 400);
     body = parsed as Body;
   }
-  const response = await handler(userId, body);
+  const response = await handler(userId, body).catch((error) => {
+    if (error instanceof LimitError) return fail(error.code, 429);
+    throw error;
+  });
   if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

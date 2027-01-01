@@ -1,3 +1,4 @@
+import { mainTopics } from "./in-view";
 import { type Place, project, REST_TILT } from "./orbit";
 
 // The Brain page's layout, shared by the website and the phone app: Master topics branch from the brain in every direction,
@@ -20,8 +21,52 @@ export function placed<C extends Parameters<typeof layoutGraph>[0][number], R ex
   return { brain: { ...BRAIN, color }, concepts: graph.concepts.map((c) => ({ ...c, ...at.get(c.id)!, width: nodeWidth(c), height: NODE_HEIGHT })), relationships: graph.relationships };
 }
 
-/** Each concept's place around the brain. The same graph always gives the same layout. */
-export function layoutGraph(concepts: { id: string; title: string; isMaster: boolean; status: string; exploreLater: boolean }[], relationships: { source: string; target: string }[]) {
+type Topics = { id: string; title: string; isMaster: boolean; status: string; exploreLater: boolean }[];
+type Links = { source: string; target: string }[];
+
+/** Each concept's place around the brain. The same graph always gives the same layout.
+ * When there are too many to show at once, the main ones are placed around the brain and the rest around those, in rows that can be read once one is chosen. */
+export function layoutGraph(concepts: Topics, relationships: Links) {
+  const main = mainTopics(concepts, relationships);
+  if (!main) return layoutAll(concepts, relationships);
+  const at = layoutAll(concepts.filter((c) => main.has(c.id)), relationships);
+  const byId = new Map(concepts.map((c) => [c.id, c]));
+  const linked = new Map<string, string[]>(concepts.map((c) => [c.id, []]));
+  for (const { source, target } of relationships) {
+    linked.get(source)?.push(target);
+    linked.get(target)?.push(source);
+  }
+  const placed = [...at.keys()];
+  const placeAround = (from: string) => {
+    const middle = at.get(from)!;
+    const far = Math.hypot(middle.x, middle.y, middle.z) || 1;
+    const level = Math.hypot(middle.x, middle.z) || 1;
+    // Sideways and up, as seen when this topic is at the front.
+    const side = { x: middle.z / level, z: -middle.x / level };
+    const up = { x: (-middle.x * middle.y) / (level * far), y: level / far, z: (-middle.z * middle.y) / (level * far) };
+    let count = 0;
+    for (const id of linked.get(from)!) {
+      if (at.has(id) || !byId.has(id)) continue;
+      const row = Math.floor(count / 4) + 1;
+      const across = (count % 2 ? 1 : -1) * (nodeWidth(byId.get(id)!) / 2 + GAP) + (row % 2 ? 18 : -18);
+      const down = (count % 4 < 2 ? 1 : -1) * row * (NODE_HEIGHT + GAP);
+      at.set(id, { x: middle.x + side.x * across + up.x * down, y: middle.y + up.y * down, z: middle.z + side.z * across + up.z * down });
+      placed.push(id);
+      count++;
+    }
+  };
+  for (let i = 0; i < placed.length; i++) placeAround(placed[i]);
+  const alone = concepts.filter((c) => !at.has(c.id));
+  for (const [i, { id }] of alone.entries()) {
+    if (at.has(id)) continue;
+    const way = spread(i, alone.length, 0.7);
+    at.set(id, { x: way.x * 420, y: way.y * 420, z: way.z * 420 });
+    for (let k = placed.push(id) - 1; k < placed.length; k++) placeAround(placed[k]);
+  }
+  return at;
+}
+
+function layoutAll(concepts: Topics, relationships: Links) {
   const linked = new Map<string, Set<string>>(concepts.map((c) => [c.id, new Set()]));
   for (const { source, target } of relationships) {
     if (source === target || !linked.has(source) || !linked.has(target)) continue;

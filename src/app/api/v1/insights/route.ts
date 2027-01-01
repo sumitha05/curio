@@ -1,6 +1,6 @@
-import { api, fail } from "@/lib/mobile";
-import { getInsights, hasPro } from "@/lib/pro";
+import { getInsights } from "@/lib/insights";
+import { api } from "@/lib/mobile";
 
 export async function GET(request: Request) {
-  return api(request, async (userId) => ((await hasPro(userId)) ? Response.json(await getInsights(userId)) : fail("pro-needed", 402)));
+  return api(request, async (userId) => Response.json(await getInsights(userId)));
 }

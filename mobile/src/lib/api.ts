@@ -40,7 +40,7 @@ export type ConceptDetail = {
   usedTypes: string[];
 };
 /** Someone as others see them. `handle` is empty when they have no profile yet. */
-export type Person = { handle: string; name: string; avatar: string | null; pro: boolean; color: string | null };
+export type Person = { handle: string; name: string; avatar: string | null; color: string | null };
 /** Someone you follow. `fresh` is how many topics are new since you last visited. */
 export type Planet = Person & { fresh: number };
 export type Orbit = { people: Planet[]; latest: { id: string; title: string; at: string; by: Person }[] };
@@ -51,8 +51,6 @@ export type Me = {
   bio: string;
   avatar: string | null;
   isPublic: boolean;
-  pro: boolean;
-  canTryPro: boolean;
   brainColor: string | null;
   likes: number;
   followers: number;
@@ -133,8 +131,8 @@ const MESSAGES: Record<string, string> = {
   "too-many": "That’s a lot of comments at once. Try again in a few minutes.",
   "topic-private": "This topic is “Only me”. Turn that off first to post its notes.",
   "too-many-posts": "That’s a lot of notes at once. Try again in an hour.",
-  "pro-needed": "This is part of Curio Pro.",
-  "pro-closed": "Curio Pro isn’t open yet.",
+  "photo-space": "Your photos have filled the space Curio has for them. Delete some to add more.",
+  "too-fast": "That’s a lot at once. Try again in an hour.",
 };
 export const messageFor = (error: unknown) =>
   (error instanceof ApiError && MESSAGES[error.code]) || "Something went wrong. Please try again.";
@@ -175,12 +173,14 @@ export async function api<T>(path: string, method: "GET" | "POST" | "PATCH" | "D
   return data as T;
 }
 
+/** The photo someone uses as their picture, or null when it is made of dots. */
+export const avatarSource = (avatar: string | null) => (avatar?.startsWith("photo:") ? { uri: `${SITE}/api/v1/people/photos/${avatar.slice(6)}`, headers: { Authorization: `Bearer ${token ?? ""}` } } : null);
 /** Where to load a saved picture from. Pictures are private, so the request is signed in. */
 export const imageSource = (id: string) => ({ uri: `${SITE}/api/v1/images/${id}`, headers: { Authorization: `Bearer ${token ?? ""}` } });
 
 /** Loads a path, and again each time the screen comes back into view. */
 export function useApi<T>(path: string) {
-  const [state, setState] = useState<{ path: string; data?: T; error?: unknown }>({ path });
+  const [state, setState] = useState<{ path: string; data?: T; text?: string; error?: unknown }>({ path });
   const latest = useRef(0);
   const startedAt = useRef(0);
 
@@ -189,9 +189,12 @@ export function useApi<T>(path: string) {
     startedAt.current = Date.now();
     try {
       const data = await api<T>(path);
-      if (request === latest.current) setState({ path, data });
+      if (request !== latest.current) return;
+      // Nothing is drawn again when it is still the same.
+      const text = JSON.stringify(data);
+      setState((old) => (old.path === path && old.text === text ? (old.error ? { ...old, error: undefined } : old) : { path, data, text }));
     } catch (error) {
-      if (request === latest.current) setState((old) => ({ path, data: old.path === path ? old.data : undefined, error }));
+      if (request === latest.current) setState((old) => ({ path, ...(old.path === path && { data: old.data, text: old.text }), error }));
     }
   }, [path]);
 
@@ -213,9 +216,9 @@ export function useApi<T>(path: string) {
 }
 
 export type Release = { versionCode: number; version: string; notes: string; url: string; size: number };
-type AppInfo = { android: Release | null; googleClientId: string | null };
+export type AppInfo = { android: Release | null; googleClientId: string | null; supportUrl?: string | null; sourceUrl?: string | null };
 
-/** The newest version of the app, and how to offer Google sign-in. */
+/** The newest version of the app, how to offer Google sign-in, and where to support Curio and find its code. */
 export async function getAppInfo(): Promise<AppInfo> {
   try {
     return await api<AppInfo>("/app");
