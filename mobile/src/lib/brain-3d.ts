@@ -43,7 +43,7 @@ void main() {
 const FRAGMENT = `
 precision mediump float;
 uniform vec3 page, dots, glow;
-uniform mediump float backing;
+uniform mediump float backing, lift;
 varying mediump float strength, fade, core;
 void main() {
   float r = length(gl_PointCoord - 0.5) * 2.0;
@@ -53,11 +53,12 @@ void main() {
     return;
   }
   float solid = (1.0 - smoothstep(core * 0.8, core * 1.15, r)) * fade;
-  float halo = pow(1.0 - r, 2.0) * 0.6 * fade * (0.4 + 0.6 * strength);
+  float halo = pow(1.0 - r, 2.0 - lift) * (0.6 + 0.4 * lift) * fade * mix(0.4 + 0.6 * strength, 1.0, lift * 0.6);
   gl_FragColor = vec4(dots * solid + glow * halo * (1.0 - solid), solid + halo * (1.0 - solid));
 }`;
 
-export type BrainColors = { page: string; dots: string; glow: string; dark: boolean };
+/** `lift` is how much more the dots glow, from 0 to 1, for a colour that is hard to see on the page. */
+export type BrainColors = { page: string; dots: string; glow: string; dark: boolean; lift?: number };
 
 /** "#fff" or "#ffffff" as three numbers from 0 to 1. */
 function rgb(hex: string) {
@@ -104,7 +105,7 @@ export function createBrain(gl: WebGLRenderingContext) {
     gl.vertexAttribPointer(at, size, gl.FLOAT, false, 28, from * 4);
   }
   const uniform = (name: string) => gl.getUniformLocation(program, name);
-  const at = { turn: uniform("turn"), tilt: uniform("tilt"), width: uniform("width"), shape: uniform("shape"), dark: uniform("dark"), backing: uniform("backing"), page: uniform("page"), dots: uniform("dots"), glow: uniform("glow"), touched: uniform("touched"), ripple: uniform("ripple") };
+  const at = { turn: uniform("turn"), tilt: uniform("tilt"), width: uniform("width"), shape: uniform("shape"), dark: uniform("dark"), backing: uniform("backing"), page: uniform("page"), dots: uniform("dots"), glow: uniform("glow"), lift: uniform("lift"), touched: uniform("touched"), ripple: uniform("ripple") };
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.enable(gl.BLEND);
@@ -196,6 +197,7 @@ export function createBrain(gl: WebGLRenderingContext) {
       gl.uniform1f(at.width, width);
       gl.uniform1f(at.shape, width / height);
       gl.uniform1f(at.dark, colors.dark ? 1 : 0);
+      gl.uniform1f(at.lift, colors.lift ?? 0);
       gl.uniform1f(at.ripple, ripple);
       gl.uniform3f(at.touched, touched[0], touched[1], touched[2]);
       gl.uniform3f(at.page, ...rgb(colors.page));

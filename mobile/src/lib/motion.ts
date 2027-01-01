@@ -7,5 +7,8 @@ export const iosEasing = Easing.bezier(...IOS_CURVE);
 /** How a highlight glides from one option to the next, in the bottom bar and in selectors. */
 export const GLIDE = { duration: 420, easing: iosEasing };
 
+/** Changing tabs: a whole screen has far to go, so it also sets off softly. */
+export const TAB_GLIDE = { duration: 480, easing: Easing.bezier(0.42, 0.05, 0.1, 1) };
+
 /** The spring iOS moves its sheets with: no bounce, and it keeps the speed of the finger that let go. */
 export const iosSpring = { mass: 1, stiffness: 195, damping: 28 } as const;

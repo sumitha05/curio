@@ -58,6 +58,7 @@ function Screens() {
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
         <Stack.Screen name="capture" options={{ presentation: "formSheet", sheetAllowedDetents: [0.94], sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
         <Stack.Screen name="concept/[id]" />
+        <Stack.Screen name="cover" options={{ presentation: "formSheet", sheetAllowedDetents: [0.7], sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
         <Stack.Screen name="note" />
         <Stack.Screen name="revise/[id]" />
       </Stack.Protected>

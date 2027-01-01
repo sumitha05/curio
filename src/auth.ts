@@ -13,7 +13,7 @@ export const signInMethods = [
 const ready = (id: string) => signInMethods.some((method) => method.id === id);
 
 // ALLOWED_EMAILS (comma separated) limits who can sign in.
-// Online, an empty list lets nobody in, so a missing setting never opens the app to everyone.
+// "*" opens Curio to everyone. Online, an empty list lets nobody in, so a missing setting never opens the app to everyone.
 const allowed = (env.ALLOWED_EMAILS ?? "")
   .split(",")
   .map((e) => e.trim().toLowerCase())
@@ -21,8 +21,11 @@ const allowed = (env.ALLOWED_EMAILS ?? "")
 
 export function isAllowed(email: string) {
   if (allowed.length === 0) return env.NODE_ENV !== "production";
-  return allowed.includes(email);
+  return allowed.includes("*") || allowed.includes(email);
 }
+
+/** Whether someone is on the list by name, and not only because it is open to everyone. They may try Pro before it can be bought. */
+export const isTester = (email: string) => allowed.includes(email) || env.NODE_ENV !== "production";
 
 /**
  * An account is found by its email, whichever way someone signs in, so the provider

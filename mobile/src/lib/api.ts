@@ -5,26 +5,104 @@ export const SITE = process.env.EXPO_PUBLIC_SITE_URL ?? "https://curio-ashen-sig
 
 export type ConceptMatch = { id: string; title: string; shortDescription: string; isMaster: boolean };
 export type ConceptSummary = ConceptMatch & { status: ConceptStatus; tags: string[] };
-export type Discovery = ConceptSummary & { discoveries: Discovery[] };
-export type RabbitHole = { id: string; title: string; shortDescription: string; url: string | null; from: string | null };
+/** What is at the top of a topic: an image, or else dots, which are a pattern from the set or the topic's own. */
+export type CoverChoice = { image: string | null; dots: string | null };
+export type ConceptCard = ConceptSummary & CoverChoice;
+export type Discovery = ConceptCard & { discoveries: Discovery[] };
+export type RabbitHole = { id: string; title: string; shortDescription: string; status: ConceptStatus; url: string | null; from: string | null } & CoverChoice;
+export type Progress = {
+  topics: number;
+  masters: number;
+  connections: number;
+  notes: number;
+  images: number;
+  streak: number; // days in a row
+  week: boolean[]; // the last seven days, today last
+  since: string; // when the first topic was added
+  recent: number; // topics added in the last seven days
+  growth: number[]; // how many topics there were, in even steps from the first one until now
+};
 export type Connection = { id: string; outgoing: boolean; type: string; explanation: string; otherId: string; otherTitle: string };
 export type ConceptStatus = "unverified" | "verified" | "proposed" | "personal";
-export type ConceptEdit = { title: string; shortDescription: string; tags: string[]; status: ConceptStatus; isMaster: boolean };
+export type ConceptEdit = { title: string; shortDescription: string; tags: string[]; status: ConceptStatus; isMaster: boolean; isPrivate?: boolean };
 /** One entry of a topic's timeline: what was written, as HTML, and its images. */
 export type Entry = { id: string; at: string; html: string; images: string[] };
 export type ConceptDetail = {
-  concept: ConceptEdit & { id: string; exploreLater?: boolean };
+  concept: ConceptEdit & CoverChoice & {
+    id: string;
+    exploreLater?: boolean;
+    cover: string | null; // what was chosen for the top: an image, "dots" for its own pattern, "dots:" and a name for one from the set, or nothing for the newest image
+    coverOnly: string | null; // an image that is in no note
+  };
   connections: Connection[];
   timeline: Entry[]; // newest first
   sources: { id: string; title: string; url: string | null }[];
   usedTypes: string[];
 };
+/** Someone as others see them. `handle` is empty when they have no profile yet. */
+export type Person = { handle: string; name: string; avatar: string | null; pro: boolean; color: string | null };
+/** Someone you follow. `fresh` is how many topics are new since you last visited. */
+export type Planet = Person & { fresh: number };
+export type Orbit = { people: Planet[]; latest: { id: string; title: string; at: string; by: Person }[] };
+export type Me = {
+  email: string;
+  handle: string | null;
+  name: string;
+  bio: string;
+  avatar: string | null;
+  isPublic: boolean;
+  pro: boolean;
+  canTryPro: boolean;
+  brainColor: string | null;
+  likes: number;
+  followers: number;
+  unseen: number; // what others did since the last look
+};
+export type PersonCard = Person & { bio: string; topics: number; likes: number };
+export type Comment = { id: string; body: string; at: string; by: Person & { isPublic: boolean }; mine: boolean; canDelete: boolean };
+/** A topic in someone else's brain. */
+export type SharedTopic = {
+  concept: ConceptCard;
+  person: Person;
+  mine: boolean;
+  timeline: Entry[];
+  connections: Connection[];
+  sources: { id: string; title: string; url: string | null }[];
+  likes: number;
+  liked: boolean;
+  savedId: string | null;
+  comments: Comment[];
+};
+/** A note in Synapse. */
+export type Post = {
+  id: string;
+  at: string;
+  topic: { title: string; status: ConceptStatus; isMaster: boolean; tags: string[]; dots: string | null; openId: string | null }; // `openId` when the whole topic may be opened
+  html: string;
+  images: string[];
+  by: Person & { isPublic: boolean };
+  mine: boolean;
+  likes: number;
+  liked: boolean;
+  comments: number;
+  saved: boolean;
+};
+/** What someone did: a follow has no topic, and only a comment has a `body`. */
+export type Activity = { id: string; kind: "like" | "comment" | "save" | "follow"; at: string; isNew: boolean; conceptId: string | null; postId: string | null; title: string | null; body: string | null; by: Person & { isPublic: boolean } };
+export type Insights = {
+  topics: number;
+  tags: { tag: string; count: number }[];
+  hubs: { id: string; title: string; links: number }[];
+  alone: number;
+  strongest: { id: string; title: string; revisions: number }[];
+  slipping: { id: string; title: string }[];
+};
 export type Saved = { id: string; title: string; existed: boolean; noteId: string | null; exploreLater?: boolean; nextFromId: string | null; duplicate?: undefined };
 /** Nothing was saved yet: a topic of the same name exists, and it is unclear whether this belongs in it. */
 export type SameName = { duplicate: { id: string; title: string } };
-export type GraphNode = ConceptSummary & { images: string[]; x: number; y: number; z: number; width: number; height: number };
+export type GraphNode = ConceptSummary & { exploreLater: boolean; images: string[]; x: number; y: number; z: number; width: number; height: number };
 export type Graph = {
-  brain: { width: number; height: number }; // centred on 0, 0
+  brain: { width: number; height: number; color?: string | null }; // centred on 0, 0
   concepts: GraphNode[];
   relationships: { id: string; source: string; target: string; type: string; explanation: string }[];
 };
@@ -46,7 +124,17 @@ const MESSAGES: Record<string, string> = {
   duplicate: "That connection already exists.",
   "image-limit": "This topic has all the images it can hold (60).",
   "image-invalid": "That image couldn’t be used. Try a different one.",
-  "not-found": "This concept no longer exists.",
+  "not-found": "This no longer exists, or isn’t shared.",
+  name: "Add your name first.",
+  handle: "A username has 3 to 20 letters, numbers or _ and some words aren’t allowed.",
+  "handle-taken": "Someone already has that username. Try another.",
+  "comment-empty": "Write something first.",
+  "profile-needed": "Add your name and username first, so others know who it’s from.",
+  "too-many": "That’s a lot of comments at once. Try again in a few minutes.",
+  "topic-private": "This topic is “Only me”. Turn that off first to post its notes.",
+  "too-many-posts": "That’s a lot of notes at once. Try again in an hour.",
+  "pro-needed": "This is part of Curio Pro.",
+  "pro-closed": "Curio Pro isn’t open yet.",
 };
 export const messageFor = (error: unknown) =>
   (error instanceof ApiError && MESSAGES[error.code]) || "Something went wrong. Please try again.";

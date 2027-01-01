@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { Pencil, Plus } from "lucide-react-native";
+import { Pencil, Share2 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { type Entry, imageSource } from "@/lib/api";
@@ -10,21 +10,15 @@ import { ImageViewer } from "./Photos";
 import { RichText } from "./RichText";
 import { Txt } from "./ui";
 
-/** What was written about a topic, day by day. Without `conceptId` it is only for reading. */
-export function Timeline({ conceptId, title = "", entries }: { conceptId?: string; title?: string; entries: Entry[] }) {
+/** What was written about a topic, day by day. Without `conceptId` it is only for reading, and `sharedId` is then the topic it is from in someone else's brain. */
+export function Timeline({ conceptId, sharedId, title = "", entries }: { conceptId?: string; sharedId?: string; title?: string; entries: Entry[] }) {
   const color = useColor();
   const styles = useStyles();
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
-  const write = (note?: string) => conceptId && router.push({ pathname: "/note", params: { concept: conceptId, title, ...(note && { note }) } });
+  const write = (note: string) => conceptId && router.push({ pathname: "/note", params: { concept: conceptId, title, note } });
   return (
     <View style={{ gap: 18 }}>
-      {conceptId && (
-        <Pressable accessibilityRole="button" onPress={() => write()} style={({ pressed }) => [styles.add, pressed && { opacity: 0.6 }]}>
-          <Plus color={color.accent} size={20} />
-          <Txt tone="muted">Add a note or images</Txt>
-        </Pressable>
-      )}
       {byDay(entries).map(({ day, entries }) => (
         <View key={day}>
           <Txt bold accessibilityRole="header" style={{ paddingBottom: 8 }}>{day}</Txt>
@@ -33,6 +27,11 @@ export function Timeline({ conceptId, title = "", entries }: { conceptId?: strin
               <View style={styles.dot} />
               <View style={{ flexDirection: "row", alignItems: "center" }}>
                 <Txt size={13} tone="muted" style={{ flex: 1 }}>{timeLabel(entry.at)}</Txt>
+                {(conceptId || sharedId) && (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Share note from ${day}, ${timeLabel(entry.at)}`} hitSlop={6} onPress={() => router.push({ pathname: "/note-card", params: { concept: conceptId ?? sharedId!, note: entry.id, ...(sharedId && { shared: "1" }) } })} style={styles.edit}>
+                    <Share2 color={color.muted} size={16} />
+                  </Pressable>
+                )}
                 {conceptId && (
                   <Pressable accessibilityRole="button" accessibilityLabel={`Edit note from ${day}, ${timeLabel(entry.at)}`} hitSlop={6} onPress={() => write(entry.id)} style={styles.edit}>
                     <Pencil color={color.muted} size={16} />
@@ -60,7 +59,6 @@ export function Timeline({ conceptId, title = "", entries }: { conceptId?: strin
 
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
-    add: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 14, backgroundColor: color.field, paddingHorizontal: 14 },
     entry: { gap: 8, marginLeft: 4, borderLeftWidth: 1, borderLeftColor: color.line, paddingLeft: 18, paddingBottom: 18 },
     dot: { position: "absolute", left: -5, top: 12, width: 9, height: 9, borderRadius: 5, backgroundColor: color.accent },
     edit: { width: 40, height: 32, alignItems: "center", justifyContent: "center" },

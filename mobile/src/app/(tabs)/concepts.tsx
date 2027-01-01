@@ -1,22 +1,25 @@
+import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SlidersHorizontal } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Badges, useCardColor } from "@/components/Badges";
+import { ConceptCard } from "@/components/ConceptCard";
 import { Empty, Field, Loading, Notice, Title, Txt } from "@/components/ui";
-import { type ConceptSummary, messageFor, useApi } from "@/lib/api";
+import { type ConceptCard as Concept, messageFor, useApi } from "@/lib/api";
 import { iosEasing } from "@/lib/motion";
 import { KIND_FILTERS, SORTS, TYPE_FILTERS } from "@/lib/types";
 import { useTabBarSpace } from "@/lib/tab-bar";
-import { useCard, useColor } from "@/lib/theme";
+import { useColor } from "@/lib/theme";
+
+const EDGE = 20;
+const GAP = 12; // between the cards
 
 export default function Concepts() {
   const { tag = "" } = useLocalSearchParams<{ tag?: string }>(); // also set by tapping a tag elsewhere
   const color = useColor();
-  const card = useCard();
-  const cardColor = useCardColor();
+  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
   const router = useRouter();
@@ -30,7 +33,7 @@ export default function Concepts() {
     const timer = setTimeout(() => setQ(text.trim()), 250);
     return () => clearTimeout(timer);
   }, [text]);
-  const { data, error, reload } = useApi<ConceptSummary[]>(`/concepts?q=${encodeURIComponent(q)}&tag=${encodeURIComponent(tag)}&sort=${filter.sort}&kind=${filter.kind}&status=${filter.status}`);
+  const { data, error, reload } = useApi<Concept[]>(`/concepts?q=${encodeURIComponent(q)}&tag=${encodeURIComponent(tag)}&sort=${filter.sort}&kind=${filter.kind}&status=${filter.status}`);
   const { data: tags = [], reload: reloadTags } = useApi<string[]>("/tags");
 
   // While looking for something, the tags that match come first.
@@ -72,19 +75,22 @@ export default function Concepts() {
           ))}
         </ScrollView>
       )}
-      <FlatList
+      <FlashList
+        masonry
+        numColumns={2}
+        optimizeItemArrangement
         data={data ?? []}
         keyExtractor={(item) => item.id}
+        getItemType={(item) => (item.image ? "picture" : "dots")}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ gap: 10, paddingHorizontal: 20, paddingBottom: tabBarSpace }}
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ paddingHorizontal: EDGE - GAP / 2, paddingBottom: tabBarSpace }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.muted} colors={[color.accent]} />}
         ListEmptyComponent={data ? <Empty>{q || tag || filters ? "Nothing matches that search." : "No concepts yet. Tap + to capture the first thing you find."}</Empty> : <Loading error={error} retry={reload} />}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => router.push(`/concept/${item.id}`)} style={({ pressed }) => [card, { gap: 4, padding: 18, opacity: pressed ? 0.7 : 1 }, { backgroundColor: cardColor(item) }]}>
-            <Title size={23} accessibilityRole="text">{item.title}</Title>
-            <Txt tone={item.isMaster || item.status === "personal" ? "soft" : "muted"} numberOfLines={3}>{item.shortDescription || "Quick capture · add a description"}</Txt>
-            <Badges {...item} />
-          </Pressable>
+          <View style={{ padding: GAP / 2 }}>
+            <ConceptCard topic={item} width={Math.floor((width - 2 * EDGE - GAP) / 2)} />
+          </View>
         )}
       />
     </View>

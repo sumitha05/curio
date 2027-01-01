@@ -3,14 +3,14 @@ import { usePathname, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { api } from "@/lib/api";
+import { api, type ConceptStatus, type CoverChoice } from "@/lib/api";
 import { planReminders, type RevisionTopic } from "@/lib/revision-plan";
 import { useSession } from "@/lib/session";
 
 // Reminders to go back over a Master topic. The phone itself keeps the coming month's reminders, so they arrive
 // while Curio is closed or offline. They are planned again whenever Curio opens or something changes.
 
-export type Revision = { masters: number; needed: number; topics: RevisionTopic[]; due: number };
+export type Revision = { masters: number; needed: number; topics: (RevisionTopic & CoverChoice & { status: ConceptStatus; isMaster: boolean })[]; due: number };
 type Settings = { on: boolean; hour: number };
 
 const KEY = "curio-revision";
@@ -55,7 +55,7 @@ const RevisionContext = createContext<Value | null>(null);
 export function useRevision() {
   const value = use(RevisionContext);
   if (!value) throw new Error("useRevision needs a RevisionProvider");
-  return value;
+  return { ...value, waiting: value.revision?.topics.slice(0, value.revision.due) ?? [] }; // the ones to go back over now
 }
 
 export function RevisionProvider({ children }: PropsWithChildren) {

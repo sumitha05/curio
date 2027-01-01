@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { concepts } from "@/db/schema";
-import { isId } from "@/lib/concepts";
+import { covers, isId } from "@/lib/concepts";
 
 // Going back over Master topics. It starts once there are enough of them. Each time a topic is remembered
 // it comes back after a longer wait, and one that was forgotten comes back the next day.
@@ -16,12 +16,15 @@ const wait = (revisions: number) => WAITS[Math.min(revisions, WAITS.length - 1)]
 /** Master topics in the order to revise them, the longest overdue first. There are none until there are enough Master topics. */
 export async function getRevision(userId: string) {
   const db = await getDb();
-  const masters = await db
-    .select({ id: concepts.id, title: concepts.title, createdAt: concepts.createdAt, revisedAt: concepts.revisedAt, revisions: concepts.revisions })
-    .from(concepts)
-    .where(and(eq(concepts.userId, userId), eq(concepts.isMaster, true)));
+  const [masters, coverFor] = await Promise.all([
+    db
+      .select({ id: concepts.id, title: concepts.title, status: concepts.status, createdAt: concepts.createdAt, revisedAt: concepts.revisedAt, revisions: concepts.revisions })
+      .from(concepts)
+      .where(and(eq(concepts.userId, userId), eq(concepts.isMaster, true))),
+    covers(userId),
+  ]);
   const topics = masters
-    .map(({ id, title, createdAt, revisedAt, revisions }) => ({ id, title, dueAt: new Date((revisedAt ?? createdAt).getTime() + wait(revisions) * DAY) }))
+    .map(({ id, title, status, createdAt, revisedAt, revisions }) => ({ id, title, status, isMaster: true, ...coverFor(id), dueAt: new Date((revisedAt ?? createdAt).getTime() + wait(revisions) * DAY) }))
     .sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
   const now = Date.now();
   const enough = masters.length >= MASTERS_NEEDED;

@@ -1,7 +1,8 @@
 import "server-only";
-import { and, arrayContains, asc, desc, eq, exists, gt, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, arrayContains, asc, desc, eq, exists, gt, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
-import { CONCEPT_STATUSES, type ConceptStatus, conceptImages, concepts, conceptSources, notes, relationships, sources } from "@/db/schema";
+import { CONCEPT_STATUSES, type ConceptStatus, conceptImages, concepts, conceptSources, notes, relationships, sources, users } from "@/db/schema";
 import { LED_TO_DISCOVER } from "@/lib/relationships";
 import { cleanNote, fromPlainText } from "@/lib/rich-text";
 import { cleanTags } from "@/lib/tags";
@@ -17,6 +18,31 @@ const startedBy = (userId: string) => and(eq(concepts.userId, userId), eq(concep
 
 /** What lists show of a topic. */
 const summary = { id: concepts.id, title: concepts.title, shortDescription: concepts.shortDescription, isMaster: concepts.isMaster, status: concepts.status, tags: concepts.tags };
+
+type Image = { id: string; noteId: string | null };
+/** An image, or else dots: a pattern from the app's set by name, or the topic's own when there is no name. */
+type Cover = { image: string | null; dots: string | null };
+const DOTS = /^dots(:[a-z0-9-]{1,24})?$/;
+const NO_COVER: Cover = { image: null, dots: null };
+
+/** The image at the top of a topic and on its card: the chosen one, or else the newest in its notes. `images` go from old to new. */
+function coverOf(cover: string | null, images: Image[]): Cover {
+  if (cover && DOTS.test(cover)) return { image: null, dots: cover.slice(5) || null };
+  return { image: (images.find((image) => image.id === cover) ?? images.findLast((image) => image.noteId))?.id ?? null, dots: null };
+}
+
+/** The cover of each topic that has an image or a chosen one. */
+export async function covers(userId: string) {
+  const db = await getDb();
+  const rows = await db
+    .select({ conceptId: concepts.id, cover: concepts.cover, id: conceptImages.id, noteId: conceptImages.noteId })
+    .from(concepts)
+    .leftJoin(conceptImages, eq(conceptImages.conceptId, concepts.id))
+    .where(and(eq(concepts.userId, userId), or(isNotNull(concepts.cover), isNotNull(conceptImages.id))))
+    .orderBy(asc(conceptImages.createdAt));
+  const found = new Map([...Map.groupBy(rows, (row) => row.conceptId)].map(([id, of]) => [id, coverOf(of[0].cover, of.flatMap(({ id, noteId }) => (id ? [{ id, noteId }] : [])))]));
+  return (id: string) => found.get(id) ?? NO_COVER;
+}
 
 const like = (q: string) => `%${q.replace(/[%_\\]/g, "\\$&")}%`;
 
@@ -57,7 +83,7 @@ export async function listConcepts(userId: string, query = "", { tag, kind, stat
   const q = query.trim();
   const db = await getDb();
   const inNotes = exists(db.select({ id: notes.id }).from(notes).where(and(eq(notes.conceptId, concepts.id), sql`regexp_replace(${notes.body}, '<[^>]*>', ' ', 'g') ilike ${like(q)}`)));
-  return db
+  const list = db
     .select(summary)
     .from(concepts)
     .where(
@@ -70,6 +96,8 @@ export async function listConcepts(userId: string, query = "", { tag, kind, stat
       ),
     )
     .orderBy(sort === "name" ? sql`lower(${concepts.title})` : desc(sort === "newest" ? concepts.createdAt : concepts.updatedAt));
+  const [topics, coverFor] = await Promise.all([list, covers(userId)]);
+  return topics.map((topic) => ({ ...topic, ...coverFor(topic.id) }));
 }
 
 /** Every tag in use, the most used first. */
@@ -183,15 +211,31 @@ async function insertNote(userId: string, conceptId: string, body: string) {
 }
 
 /** `tags` and `detailedNotes` may be left out, which app versions before 0.5.2 rely on: there, `detailedNotes` becomes a timeline entry. */
-export type ConceptEdit = { title: string; shortDescription: string; detailedNotes?: string; status: string; isMaster: boolean; tags?: string[] };
+export type ConceptEdit = { title: string; shortDescription: string; detailedNotes?: string; status: string; isMaster: boolean; tags?: string[]; isPrivate?: boolean };
+
+/** Chooses the picture at the top of a topic: one of its images, "dots" or "dots:name" for a pattern, or "" for its newest image. */
+export async function chooseCover(userId: string, id: string, cover: string) {
+  if (!isId(id) || (cover !== "" && !DOTS.test(cover) && !isId(cover))) return false;
+  const db = await getDb();
+  if (isId(cover)) {
+    const [image] = await db.select({ id: conceptImages.id }).from(conceptImages).where(and(eq(conceptImages.id, cover), eq(conceptImages.conceptId, id), eq(conceptImages.userId, userId)));
+    if (!image) return false;
+  }
+  const updated = await db
+    .update(concepts)
+    .set({ cover: cover || null })
+    .where(and(eq(concepts.id, id), eq(concepts.userId, userId)))
+    .returning({ id: concepts.id });
+  return updated.length > 0;
+}
 
 /** Changes only what is given. */
-export async function editConcept(userId: string, id: string, { title, shortDescription, isMaster, detailedNotes, tags, status }: Partial<ConceptEdit>) {
+export async function editConcept(userId: string, id: string, { title, shortDescription, isMaster, isPrivate, detailedNotes, tags, status }: Partial<ConceptEdit>) {
   if (!isId(id)) return false;
   const db = await getDb();
   const updated = await db
     .update(concepts)
-    .set({ title, shortDescription, isMaster, ...(tags && { tags: cleanTags(tags, await listTags(userId)) }), status: status === undefined ? undefined : toStatus(status), updatedAt: new Date() })
+    .set({ title, shortDescription, isMaster, isPrivate, ...(tags && { tags: cleanTags(tags, await listTags(userId)) }), status: status === undefined ? undefined : toStatus(status), updatedAt: new Date() })
     .where(and(eq(concepts.id, id), eq(concepts.userId, userId)))
     .returning({ id: concepts.id });
   if (updated.length > 0 && detailedNotes) await insertNote(userId, id, fromPlainText(detailedNotes));
@@ -287,6 +331,10 @@ export async function getConcept(userId: string, id: string) {
       status: concept.status,
       isMaster: concept.isMaster,
       exploreLater: concept.exploreLater,
+      isPrivate: concept.isPrivate,
+      ...coverOf(concept.cover, images),
+      cover: (concept.cover && DOTS.test(concept.cover)) || images.some((image) => image.id === concept.cover) ? concept.cover : null, // what was chosen, if it is still there
+      coverOnly: images.findLast((image) => !image.noteId)?.id ?? null, // an image that is only the cover
     },
     connections: rows.map((r) => {
       const outgoing = r.sourceConceptId === id;
@@ -296,7 +344,7 @@ export async function getConcept(userId: string, id: string) {
     sources: linkedSources,
     // Newest first.
     timeline: entries.map((entry) => ({ id: entry.id, at: entry.createdAt.toISOString(), html: entry.body, images: images.filter((image) => image.noteId === entry.id).map((image) => image.id) })),
-    images: images.map((image) => ({ id: image.id })),
+    images: images.filter((image) => image.noteId).map((image) => ({ id: image.id })),
     usedTypes: typeRows.map((t) => t.type),
   };
 }
@@ -319,7 +367,8 @@ async function photoEntry(userId: string, conceptId: string) {
 }
 
 /** Adds a base64 JPEG to a concept's timeline. The phone and the website both shrink photos before sending them. */
-export async function addImage(userId: string, conceptId: string, base64: string, noteId = ""): Promise<{ id: string } | { error: ImageError }> {
+/** Adds a photo to a note, or only as the topic's cover, where it takes the place of the last one added that way. */
+export async function addImage(userId: string, conceptId: string, base64: string, noteId = "", asCover = false): Promise<{ id: string } | { error: ImageError }> {
   if (!isId(conceptId)) return { error: "not-found" };
   const bytes = Buffer.from(base64, "base64");
   const isJpeg = bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
@@ -333,8 +382,10 @@ export async function addImage(userId: string, conceptId: string, base64: string
   if (!concept) return { error: "not-found" };
   if (concept.images >= MAX_IMAGES) return { error: "image-limit" };
 
-  let entry: string;
-  if (noteId) {
+  let entry: string | null;
+  if (asCover) {
+    entry = null;
+  } else if (noteId) {
     const [note] = isId(noteId) ? await db.select({ id: notes.id }).from(notes).where(and(eq(notes.id, noteId), eq(notes.conceptId, conceptId), eq(notes.userId, userId))) : [];
     if (!note) return { error: "not-found" };
     entry = note.id;
@@ -347,6 +398,10 @@ export async function addImage(userId: string, conceptId: string, base64: string
     .insert(conceptImages)
     .values({ userId, conceptId, noteId: entry, data: sql`decode(${bytes.toString("base64")}, 'base64')` })
     .returning({ id: conceptImages.id });
+  if (asCover) {
+    await chooseCover(userId, conceptId, image.id);
+    await db.delete(conceptImages).where(and(eq(conceptImages.conceptId, conceptId), eq(conceptImages.userId, userId), isNull(conceptImages.noteId), ne(conceptImages.id, image.id)));
+  }
   return image;
 }
 
@@ -373,11 +428,11 @@ export async function removeImage(userId: string, id: string) {
   if (!left) await db.delete(notes).where(and(eq(notes.id, removed.noteId), eq(notes.body, "")));
 }
 
-/** Pictures never change once saved, so the viewer's own device may keep them. */
-export function imageResponse(image: Buffer | null) {
+/** Pictures never change once saved, so the viewer's own device may keep them. `seconds` is for how long: shorter for someone else's, which may be hidden again. */
+export function imageResponse(image: Buffer | null, seconds = 31536000) {
   if (!image) return new Response(null, { status: 404 });
   return new Response(new Uint8Array(image), {
-    headers: { "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000, immutable" },
+    headers: { "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": `private, max-age=${seconds}, immutable` },
   });
 }
 
@@ -431,13 +486,14 @@ export async function removeConnection(userId: string, id: string) {
   await db.delete(relationships).where(and(eq(relationships.id, id), eq(relationships.userId, userId)));
 }
 
-export async function getGraph(userId: string) {
+/** Everything in someone's brain. `shared` leaves out what others may not see. */
+export async function getGraph(userId: string, shared = false) {
   const db = await getDb();
   const [conceptRows, relationshipRows, imageRows] = await Promise.all([
     db
-      .select(summary)
+      .select({ ...summary, exploreLater: concepts.exploreLater })
       .from(concepts)
-      .where(startedBy(userId)),
+      .where(and(eq(concepts.userId, userId), shared ? and(eq(concepts.isPrivate, false), eq(concepts.exploreLater, false)) : undefined)),
     db
       .select({
         id: relationships.id,
@@ -451,25 +507,29 @@ export async function getGraph(userId: string) {
     db
       .select({ id: conceptImages.id, conceptId: conceptImages.conceptId })
       .from(conceptImages)
-      .where(eq(conceptImages.userId, userId))
+      .where(and(eq(conceptImages.userId, userId), isNotNull(conceptImages.noteId)))
       .orderBy(conceptImages.createdAt),
   ]);
   const images = Map.groupBy(imageRows, (image) => image.conceptId);
-  const shown = new Set(conceptRows.map((c) => c.id));
-  return { concepts: conceptRows.map((c) => ({ ...c, images: (images.get(c.id) ?? []).map((image) => image.id) })), relationships: relationshipRows.filter((r) => shown.has(r.source) && shown.has(r.target)) };
+  const started = new Set(conceptRows.filter((c) => !c.exploreLater).map((c) => c.id)); // Rabbit Holes float on their own
+  return { concepts: conceptRows.map((c) => ({ ...c, images: (images.get(c.id) ?? []).map((image) => image.id) })), relationships: relationshipRows.filter((r) => started.has(r.source) && started.has(r.target)) };
 }
 
 /** Topics saved to explore later, newest first, each with its link and the topic it came up in. */
 export async function getRabbitHoles(userId: string) {
   const db = await getDb();
+  const origin = alias(concepts, "origin");
   const holes = await db
-    .select({ id: concepts.id, title: concepts.title, shortDescription: concepts.shortDescription })
+    .select({ id: concepts.id, title: concepts.title, shortDescription: concepts.shortDescription, status: concepts.status, savedFrom: users.handle })
     .from(concepts)
+    .leftJoin(origin, eq(concepts.savedFromId, origin.id))
+    .leftJoin(users, and(eq(origin.userId, users.id), eq(users.isPublic, true)))
     .where(and(eq(concepts.userId, userId), eq(concepts.exploreLater, true)))
     .orderBy(desc(concepts.createdAt));
   if (holes.length === 0) return [];
   const ids = holes.map((hole) => hole.id);
-  const [links, origins] = await Promise.all([
+  const [coverFor, links, origins] = await Promise.all([
+    covers(userId),
     db
       .select({ id: conceptSources.conceptId, url: sources.url })
       .from(conceptSources)
@@ -481,7 +541,7 @@ export async function getRabbitHoles(userId: string) {
       .innerJoin(concepts, eq(relationships.sourceConceptId, concepts.id))
       .where(and(inArray(relationships.targetConceptId, ids), eq(relationships.relationshipType, LED_TO_DISCOVER))),
   ]);
-  return holes.map((hole) => ({ ...hole, url: links.find((l) => l.id === hole.id)?.url ?? null, from: origins.find((o) => o.id === hole.id)?.title ?? null }));
+  return holes.map(({ savedFrom, ...hole }) => ({ ...hole, ...coverFor(hole.id), url: links.find((l) => l.id === hole.id)?.url ?? null, from: origins.find((o) => o.id === hole.id)?.title ?? (savedFrom && `@${savedFrom}`) }));
 }
 
 /** Turns a Rabbit Hole into a Master topic. It counts as new from now, so it is listed first and isn't up for revision at once. */
@@ -497,13 +557,13 @@ export async function startExploring(userId: string, id: string) {
   return topic ?? null;
 }
 
-type Topic = { id: string; title: string; shortDescription: string; isMaster: boolean; status: ConceptStatus; tags: string[] };
+type Topic = { id: string; title: string; shortDescription: string; isMaster: boolean; status: ConceptStatus; tags: string[] } & Cover;
 export type Discovery = Topic & { discoveries: Discovery[] };
 
 /** Master topics, newest first, each with the trail of topics it led to. */
 export async function getDiscoveries(userId: string): Promise<Discovery[]> {
   const db = await getDb();
-  const [topics, links] = await Promise.all([
+  const [rows, links, coverFor] = await Promise.all([
     db
       .select(summary)
       .from(concepts)
@@ -514,8 +574,10 @@ export async function getDiscoveries(userId: string): Promise<Discovery[]> {
       .from(relationships)
       .where(and(eq(relationships.userId, userId), eq(relationships.relationshipType, LED_TO_DISCOVER)))
       .orderBy(asc(relationships.createdAt)),
+    covers(userId),
   ]);
 
+  const topics = rows.map((topic) => ({ ...topic, ...coverFor(topic.id) }));
   const byId = new Map(topics.map((topic) => [topic.id, topic]));
   const foundFrom = new Map<string, string[]>();
   for (const link of links) foundFrom.set(link.from, [...(foundFrom.get(link.from) ?? []), link.to]);

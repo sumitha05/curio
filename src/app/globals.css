@@ -1,5 +1,15 @@
 @import "tailwindcss";
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Dark when it was chosen, or when the device is dark and the choice is left to it. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-theme="auto"], [data-theme="auto"] *) {
+      @slot;
+    }
+  }
+}
 
 /* The same colours as the phone app (mobile/src/lib/theme.tsx). */
 :root {
@@ -25,28 +35,30 @@
   --personal: #a3245c;
   --personal-tint: #ffdfea;
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0d1017;
-  --panel: #141922;
-  --raised: #1b2230;
-  --chip: #2b3446;
-  --field: #1e2636;
-  --line: #3a4558;
-  --accent: #a3b4ff;
-  --fill: #3450c4;
-  --on-fill: #ffffff;
-  --on-fill-soft: #d5dcf3;
-  --tint: #1d2850;
-  --ink: #e8eaf0;
-  --soft: #c5cbd6;
-  --muted: #a0a9b8;
-  --verified: #6fe3ad;
-  --verified-tint: #12392b;
-  --proposed: #ffd166;
-  --proposed-tint: #3d3010;
-  --personal: #ff9fc0;
-  --personal-tint: #47192f;
+:root {
+  @variant dark {
+    color-scheme: dark;
+    --bg: #0d1017;
+    --panel: #141922;
+    --raised: #1b2230;
+    --chip: #2b3446;
+    --field: #1e2636;
+    --line: #3a4558;
+    --accent: #a3b4ff;
+    --fill: #3450c4;
+    --on-fill: #ffffff;
+    --on-fill-soft: #d5dcf3;
+    --tint: #1d2850;
+    --ink: #e8eaf0;
+    --soft: #c5cbd6;
+    --muted: #a0a9b8;
+    --verified: #6fe3ad;
+    --verified-tint: #12392b;
+    --proposed: #ffd166;
+    --proposed-tint: #3d3010;
+    --personal: #ff9fc0;
+    --personal-tint: #47192f;
+  }
 }
 
 @theme inline {

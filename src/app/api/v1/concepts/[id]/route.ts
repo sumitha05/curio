@@ -23,6 +23,7 @@ export async function PATCH(request: Request, { params }: Context) {
       status: text("status"),
       tags: list(body, "tags"),
       isMaster: "isMaster" in body ? body.isMaster === true : undefined,
+      isPrivate: "isPrivate" in body ? body.isPrivate === true : undefined,
     });
     return updated ? Response.json({ ok: true }) : fail("not-found", 404);
   });

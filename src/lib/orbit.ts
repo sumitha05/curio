@@ -18,6 +18,12 @@ export function project(p: Place, { turn, tilt }: Pose) {
   return { x: (p.x * Math.cos(turn) + p.z * Math.sin(turn)) * scale, y: (p.y * Math.cos(tilt) + back * Math.sin(tilt)) * scale, depth, scale };
 }
 
+/** Where something without connections has drifted to. It bobs as everything turns, so it rests when the brain does. */
+export function adrift(p: Place, { turn }: Pose): Place {
+  "worklet";
+  return { x: p.x + Math.cos(turn * 3 + p.z) * 7, y: p.y + Math.sin(turn * 5 + p.x) * 9, z: p.z };
+}
+
 /** The turn that brings a place to the front. */
 export const facing = (p: Place) => Math.atan2(-p.x, p.z);
 

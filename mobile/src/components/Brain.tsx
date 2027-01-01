@@ -5,15 +5,20 @@ import { View } from "react-native";
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import { type SharedValue, useReducedMotion } from "react-native-reanimated";
 import { createBrain } from "@/lib/brain-3d";
+import { isHex, shine } from "@/lib/color";
 import type { Pose } from "@/lib/orbit";
 import { useColor, useTheme } from "@/lib/theme";
+import { tap } from "@/lib/touch";
 
 /** The brain at the centre of the Brain page. It turns by itself or by dragging, and tapping one of its dots calls `onTap`.
  * It keeps `pose` up to date, so the topics can turn with it. While `facing` something it holds still.
+ * `tint` is a colour someone picked for it, and `night` is a dark page it is on in both themes.
+ * It lights up when `landed` changes, which is when something new reaches it.
  * The website shows the same one (src/components/Brain.tsx). */
-export function Brain({ width, height, onTap, pose, facing }: { width: number; height: number; onTap: () => void; pose: SharedValue<Pose>; facing: { angle: number } | null }) {
+export function Brain({ width, height, onTap, pose, facing, landed, tint, night, label = "Open a random Master topic" }: { width: number; height: number; onTap: () => void; pose: SharedValue<Pose>; facing: { angle: number } | null; landed?: number; tint?: string | null; night?: string; label?: string }) {
   const color = useColor();
-  const dark = useTheme().scheme === "dark";
+  const dark = useTheme().scheme === "dark" || night !== undefined;
+  const page = night ?? color.bg;
   const still = useReducedMotion();
   const turning = !still && !facing;
   const visible = useIsFocused(); // it rests while another tab or screen is in front
@@ -22,7 +27,7 @@ export function Brain({ width, height, onTap, pose, facing }: { width: number; h
 
   useEffect(() => {
     if (!view || !visible) return;
-    const colors = { page: color.bg, dots: dark ? color.onFill : color.fill, glow: color.accent, dark };
+    const colors = tint && isHex(tint) ? { page, dots: tint, dark, ...shine(tint, page) } : { page, dots: dark ? color.onFill : color.fill, glow: night ? "#a3b4ff" : color.accent, dark };
     let frame = 0;
     let last = 0;
     const show = (now: number) => {
@@ -41,12 +46,18 @@ export function Brain({ width, height, onTap, pose, facing }: { width: number; h
       cancelAnimationFrame(frame);
       wake.current = () => {};
     };
-  }, [view, visible, turning, dark, color, pose]);
+  }, [view, visible, turning, dark, night, page, color, pose, tint]);
 
   useEffect(() => {
     if (facing) view?.brain.face(facing.angle, still);
     wake.current();
   }, [facing, view, still]);
+
+  useEffect(() => {
+    if (!landed || !view) return;
+    view.brain.touch(0.5, 0.42);
+    wake.current();
+  }, [landed, view]);
 
   const drag = usePanGesture({
     minDistance: 3, // less than the map needs, so a drag that starts here turns the brain instead
@@ -59,15 +70,16 @@ export function Brain({ width, height, onTap, pose, facing }: { width: number; h
     onUpdate: (event) => view?.brain.drag(event.changeX / width, event.changeY / width),
     onFinalize: () => view?.brain.release(),
   });
-  const tap = useTapGesture({
+  const press = useTapGesture({
     runOnJS: true,
     onActivate: (event) => {
       if (!view?.brain.touch(event.x / width, event.y / height)) return;
       wake.current();
+      tap();
       onTap();
     },
   });
-  const gesture = useExclusiveGestures(drag, tap);
+  const gesture = useExclusiveGestures(drag, press);
 
   return (
     <GestureDetector gesture={gesture}>
@@ -75,7 +87,7 @@ export function Brain({ width, height, onTap, pose, facing }: { width: number; h
         collapsable={false}
         accessible
         accessibilityRole="button"
-        accessibilityLabel="Open a random Master topic"
+        accessibilityLabel={label}
         accessibilityActions={[{ name: "activate" }]}
         onAccessibilityAction={onTap}
         style={{ width, height }}

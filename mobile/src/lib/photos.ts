@@ -19,11 +19,11 @@ export async function takePhoto() {
   return granted ? toPhotos(await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 1 })) : null;
 }
 
-/** Shrinks a photo to a JPEG, which also drops details like where it was taken, and adds it to a note. Without one, it gets an entry of its own on the timeline. */
-export async function uploadPhoto(conceptId: string, { uri, width, height }: Photo, noteId: string | null) {
+/** Shrinks a photo to a JPEG, which also drops details like where it was taken, and adds it to a note. Without one, it gets an entry of its own on the timeline, or is only the picture at the top with `asCover`. */
+export async function uploadPhoto(conceptId: string, { uri, width, height }: Photo, noteId: string | null, asCover = false) {
   const context = ImageManipulator.manipulate(uri);
   if (Math.max(width, height) > MAX_SIDE) context.resize(width >= height ? { width: MAX_SIDE, height: null } : { width: null, height: MAX_SIDE });
   const image = await context.renderAsync();
   const { base64 } = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.75, base64: true });
-  await api(`/concepts/${conceptId}/images`, "POST", { base64, noteId: noteId ?? "" });
+  await api(`/concepts/${conceptId}/images`, "POST", { base64, noteId: noteId ?? "", cover: asCover });
 }

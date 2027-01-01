@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, type PropsWithChildren, use, useCallback, useEffect, useState } from "react";
-import { Appearance } from "react-native";
+import { Appearance, useColorScheme } from "react-native";
 
 // `accent` is for blue text and icons, `fill` for solid blue buttons and selected items, `tint` for pale blue areas.
 // The website uses the same colours (globals.css).
@@ -56,27 +56,31 @@ const dark: Colors = {
 export const font = { body: "DMSans_400Regular", bold: "DMSans_600SemiBold", display: "BebasNeue_400Regular" };
 
 type Scheme = "light" | "dark";
+/** What was chosen: "auto" follows the phone. */
+export type Look = Scheme | "auto";
 const KEY = "curio-scheme";
-const ThemeContext = createContext<{ scheme: Scheme; toggle: () => void } | null>(null);
+const ThemeContext = createContext<{ scheme: Scheme; look: Look; choose: (look: Look) => void } | null>(null);
 
-function savedScheme(): Scheme {
+function savedLook(): Look {
   try {
-    return SecureStore.getItem(KEY) === "light" ? "light" : "dark";
+    const saved = SecureStore.getItem(KEY);
+    return saved === "light" || saved === "auto" ? saved : "dark";
   } catch {
     return "dark";
   }
 }
 
 export function ThemeProvider({ children }: PropsWithChildren) {
-  const [scheme, setScheme] = useState(savedScheme);
-  // So the keyboard, alerts and other system parts match.
-  useEffect(() => Appearance.setColorScheme(scheme), [scheme]);
-  const toggle = useCallback(() => {
-    const next = scheme === "dark" ? "light" : "dark";
-    setScheme(next);
+  const [look, setLook] = useState(savedLook);
+  const phone = useColorScheme();
+  const scheme = look !== "auto" ? look : phone === "light" ? "light" : "dark";
+  // So the keyboard, alerts and other system parts match. On "auto" it lets go, and the phone's own setting comes through.
+  useEffect(() => Appearance.setColorScheme(look), [look]);
+  const choose = useCallback((next: Look) => {
+    setLook(next);
     SecureStore.setItemAsync(KEY, next).catch(() => {});
-  }, [scheme]);
-  return <ThemeContext value={{ scheme, toggle }}>{children}</ThemeContext>;
+  }, []);
+  return <ThemeContext value={{ scheme, look, choose }}>{children}</ThemeContext>;
 }
 
 export function useTheme() {

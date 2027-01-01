@@ -1,15 +1,17 @@
 "use client";
 
-import { Feather, type LucideIcon, Maximize, Minus, Plus, X } from "lucide-react";
+import { Feather, type LucideIcon, Maximize, Minus, Plus, Rabbit, X } from "lucide-react";
 import Link from "next/link";
 import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFormStatus } from "react-dom";
+import { startConcept } from "@/app/actions";
 import { Badges } from "@/components/Badges";
 import { findable } from "@/lib/tags";
 import { Brain } from "@/components/Brain";
 import { BRAIN, layoutGraph, NODE_HEIGHT, nodeWidth, randomTopic } from "@/lib/graph";
-import { BRAIN_LAYER, brainSurface, clarity, facing, lineBetween, lineLayer, type Pose, project, reachOf, REST, REST_TILT, topicLayer } from "@/lib/orbit";
+import { adrift, BRAIN_LAYER, brainSurface, clarity, facing, lineBetween, lineLayer, type Pose, project, reachOf, REST, REST_TILT, topicLayer } from "@/lib/orbit";
 
-export type GraphConcept = { id: string; title: string; shortDescription: string; isMaster: boolean; status: string; tags: string[]; images: string[] };
+export type GraphConcept = { id: string; title: string; shortDescription: string; isMaster: boolean; exploreLater: boolean; status: string; tags: string[]; images: string[] };
 export type GraphRelationship = { id: string; source: string; target: string; type: string; explanation: string };
 
 type Camera = { x: number; y: number; zoom: number }; // x and y: how far the brain is from the middle of the area
@@ -50,7 +52,7 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
       for (const topic of topics) {
         const element = parts.current.get(`topic-${topic.id}`);
         if (!element) continue;
-        const { x, y, depth, scale } = project(topic, next);
+        const { x, y, depth, scale } = project(topic.exploreLater ? adrift(topic, next) : topic, next);
         const active = topic.id === selectedId;
         element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
         element.style.zIndex = String(active ? 99 : topicLayer(depth, reach.across));
@@ -241,7 +243,7 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
           )}
         </div>
         <p className="ml-auto hidden text-xs text-muted md:block">
-          {concepts.length} concepts · {relationships.length} connections · dashed = not connected yet
+          {concepts.filter((c) => !c.exploreLater).length} concepts · {relationships.length} connections · dashed = not connected yet
         </p>
       </div>
 
@@ -279,11 +281,12 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
             {topics.map((topic) => {
               const active = topic.id === selectedId;
               const personal = topic.status === "personal";
-              const look = active ? "bg-fill text-on-fill" : personal ? "bg-personal-tint text-personal" : topic.connected ? "bg-tint text-ink" : "border border-dashed border-line text-muted";
+              const look = active ? "bg-fill text-on-fill" : topic.exploreLater ? "bg-raised text-soft" : personal ? "bg-personal-tint text-personal" : topic.connected ? "bg-tint text-ink" : "border border-dashed border-line text-muted";
               return (
                 <button key={topic.id} type="button" data-part={`topic-${topic.id}`} onClick={() => choose(topic.id)} aria-pressed={active} className="absolute top-0 left-0 cursor-pointer rounded-full bg-bg">
                   <span className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-sm whitespace-nowrap ${active || topic.isMaster ? "font-semibold" : ""} ${look}`}>
-                    {personal && <Feather role="img" aria-label="Personal view:" size={14} className="flex-none" />}
+                    {topic.exploreLater && <Rabbit role="img" aria-label="Rabbit Hole:" size={15} className="flex-none text-accent" />}
+                    {personal && !topic.exploreLater && <Feather role="img" aria-label="Personal view:" size={14} className="flex-none" />}
                     {topic.title}
                   </span>
                 </button>
@@ -319,27 +322,37 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
                 ))}
               </div>
             )}
-            <div className="flex flex-col gap-2">
-              <h3 className="eyebrow">Connections</h3>
-              {connections.length === 0 && <p className="text-muted">{selected.isMaster ? "No curios yet." : "Not connected yet."}</p>}
-              {connections.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => c.other && choose(c.other.id)}
-                  className="flex cursor-pointer flex-col gap-0.5 rounded-[10px] bg-raised p-3 text-left hover:bg-chip"
-                >
-                  <span className="text-xs text-muted">{c.outgoing ? `${c.type} →` : `← ${c.type}`}</span>
-                  <span>{c.other?.title}</span>
-                  {c.explanation && <span className="text-xs text-muted">{c.explanation}</span>}
-                </button>
-              ))}
-            </div>
+            {selected.exploreLater ? (
+              <p className="text-muted">One of your Rabbit Holes. Starting it makes it a Master topic.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <h3 className="eyebrow">Connections</h3>
+                {connections.length === 0 && <p className="text-muted">{selected.isMaster ? "No curios yet." : "Not connected yet."}</p>}
+                {connections.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => c.other && choose(c.other.id)}
+                    className="flex cursor-pointer flex-col gap-0.5 rounded-[10px] bg-raised p-3 text-left hover:bg-chip"
+                  >
+                    <span className="text-xs text-muted">{c.outgoing ? `${c.type} →` : `← ${c.type}`}</span>
+                    <span>{c.other?.title}</span>
+                    {c.explanation && <span className="text-xs text-muted">{c.explanation}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="mt-auto flex gap-2 pt-2">
-              <Link href={`/concepts/${selected.id}#connections`} transitionTypes={["nav-forward"]} className="btn btn-outline flex-1">
-                Connect
-              </Link>
-              <Link href={`/concepts/${selected.id}`} transitionTypes={["nav-forward"]} className="btn btn-secondary flex-1">
+              {selected.exploreLater ? (
+                <form action={startConcept.bind(null, selected.id)} className="flex flex-1">
+                  <StartButton />
+                </form>
+              ) : (
+                <Link href={`/concepts/${selected.id}#connections`} transitionTypes={["nav-forward"]} className="btn btn-outline flex-1">
+                  Connect
+                </Link>
+              )}
+              <Link href={`/concepts/${selected.id}`} transitionTypes={["nav-forward"]} className="btn btn-secondary flex-1 !px-3 whitespace-nowrap">
                 Open full note
               </Link>
             </div>
@@ -347,6 +360,15 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
         )}
       </div>
     </div>
+  );
+}
+
+function StartButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className="btn btn-primary flex-1 !px-3 whitespace-nowrap">
+      Start exploring
+    </button>
   );
 }
 

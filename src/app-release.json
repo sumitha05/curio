@@ -1,7 +1,7 @@
 {
-  "versionCode": 9,
-  "version": "0.5.3",
-  "notes": "Fixes Curio closing by itself right after opening.",
-  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.5.3-fyYm800b1aCkghtuSJ4IpSaoBVPjlO.apk",
-  "size": 38580349
+  "versionCode": 10,
+  "version": "0.6.0",
+  "notes": "Synapse, a feed where notes jump between brains. Profiles, following and comments. Share notes as picture cards, look back with monthly and yearly recaps, and enjoy smoother screens.",
+  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.6.0-MWM1lLsG3KCQFYo5sIvVeYEjKneF3G.apk",
+  "size": 38894261
 }

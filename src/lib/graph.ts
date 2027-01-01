@@ -4,8 +4,8 @@ import { type Place, project, REST_TILT } from "./orbit";
 // and what they led to settles beyond them.
 export const NODE_HEIGHT = 44;
 export const BRAIN = { width: 270, height: 240 };
-/** A Personal view has a small mark before its name. */
-export const nodeWidth = ({ title, status }: { title: string; status: string }) => Math.max(72, 34 + title.length * 8) + (status === "personal" ? 20 : 0);
+/** A Personal view and a Rabbit Hole have a small mark before their name. */
+export const nodeWidth = ({ title, status, exploreLater }: { title: string; status: string; exploreLater: boolean }) => Math.max(72, 34 + title.length * 8) + (status === "personal" || exploreLater ? 20 : 0);
 
 const EDGE_LENGTH = 170;
 const GAP = 14; // smallest space between two concepts
@@ -14,8 +14,14 @@ const VIEWS = 9; // it is kept tidy from this many angles
 
 type Box = Place & { id: string; w: number };
 
+/** A brain with each topic's place worked out, so the phone only has to draw it. The brain's middle is 0, 0, 0. */
+export function placed<C extends Parameters<typeof layoutGraph>[0][number], R extends { source: string; target: string }>(graph: { concepts: C[]; relationships: R[] }, color: string | null) {
+  const at = layoutGraph(graph.concepts, graph.relationships);
+  return { brain: { ...BRAIN, color }, concepts: graph.concepts.map((c) => ({ ...c, ...at.get(c.id)!, width: nodeWidth(c), height: NODE_HEIGHT })), relationships: graph.relationships };
+}
+
 /** Each concept's place around the brain. The same graph always gives the same layout. */
-export function layoutGraph(concepts: { id: string; title: string; isMaster: boolean; status: string }[], relationships: { source: string; target: string }[]) {
+export function layoutGraph(concepts: { id: string; title: string; isMaster: boolean; status: string; exploreLater: boolean }[], relationships: { source: string; target: string }[]) {
   const linked = new Map<string, Set<string>>(concepts.map((c) => [c.id, new Set()]));
   for (const { source, target } of relationships) {
     if (source === target || !linked.has(source) || !linked.has(target)) continue;
@@ -35,7 +41,7 @@ export function layoutGraph(concepts: { id: string; title: string; isMaster: boo
 
   // Master topics start spread evenly around the brain, and what they led to starts beyond them.
   // Connected concepts without a Master topic do the same from their most connected one.
-  const masters = concepts.filter((c) => c.isMaster).map((c) => c.id);
+  const masters = concepts.filter((c) => c.isMaster && !c.exploreLater).map((c) => c.id);
   const others = concepts.filter((c) => !c.isMaster && links(c.id) > 0).map((c) => c.id);
   others.sort((a, b) => links(b) - links(a));
   const groups: string[][] = []; // each root, followed by what it leads to
@@ -70,9 +76,12 @@ export function layoutGraph(concepts: { id: string; title: string; isMaster: boo
     });
   });
   // Concepts without connections float in between.
-  const loose = concepts.filter((c) => !at.has(c.id)).map((c) => c.id);
+  const loose = concepts.filter((c) => !at.has(c.id) && !c.exploreLater).map((c) => c.id);
   const shell = Math.max(ring * 0.9, Math.sqrt(loose.length) * 58);
   loose.forEach((id, i) => put(id, spread(i, loose.length, 1.2), shell + (i % 3) * 45, 0.3));
+  // Rabbit Holes float closest to the brain.
+  const holes = concepts.filter((c) => c.exploreLater).map((c) => c.id);
+  holes.forEach((id, i) => put(id, spread(i, holes.length, 2.1), Math.max(215, Math.sqrt(holes.length) * 58), 0.3));
 
   const boxes = [...at.values()];
   const edges = [...linked].flatMap(([id, ends]) => [...ends].filter((end) => id < end).map((end) => ({ a: at.get(id)!, b: at.get(end)!, share: 1 / Math.min(links(id), links(end)) })));

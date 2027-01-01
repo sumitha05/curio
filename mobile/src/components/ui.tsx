@@ -1,6 +1,8 @@
 import { type ComponentProps, type ReactNode, useState } from "react";
 import { ActivityIndicator, Pressable, type StyleProp, Text, TextInput, View, type ViewStyle, StyleSheet } from "react-native";
+import { DotArt, DotLoader } from "@/components/Dots";
 import { messageFor } from "@/lib/api";
+import { tap } from "@/lib/touch";
 import { makeStyles, font, useColor, useTheme } from "@/lib/theme";
 
 type Tone = "ink" | "soft" | "muted" | "accent" | "onFill" | "onFillSoft" | "personal" | "verifiedTint" | "proposedTint" | "personalTint";
@@ -24,11 +26,13 @@ export function Label({ children, optional }: { children: ReactNode; optional?: 
   );
 }
 
-export function Eyebrow({ children }: { children: string }) {
+/** The name of a part of a page, with what can be done there at its end. */
+export function Heading({ children, action }: { children: string; action?: ReactNode }) {
   return (
-    <Txt bold size={12} tone="muted" accessibilityRole="header" style={{ letterSpacing: 1, textTransform: "uppercase" }}>
-      {children}
-    </Txt>
+    <View style={{ minHeight: 44, flexDirection: "row", alignItems: "center" }}>
+      <Title size={27} style={{ flex: 1 }}>{children}</Title>
+      {action}
+    </View>
   );
 }
 
@@ -38,25 +42,32 @@ const useLooks = makeStyles((color) =>
     secondary: { backgroundColor: color.raised },
     tinted: { backgroundColor: color.tint },
     quiet: { paddingHorizontal: 0 },
+    // For pages that are dark in both themes.
+    white: { backgroundColor: "#ffffff" },
+    glass: { backgroundColor: "#ffffff2e" },
   }),
 );
-const TONES = { primary: "onFill", secondary: "ink", tinted: "accent", quiet: "muted" } as const;
+const TONES = { primary: "onFill", secondary: "ink", tinted: "accent", quiet: "muted", white: "ink", glass: "onFill" } as const;
 
 export function Button({ title, look = "secondary", busy, disabled, onPress, style }: { title: string; look?: keyof typeof TONES; busy?: boolean; disabled?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
   const color = useColor();
   const styles = useStyles();
   const box = useLooks()[look];
   const tone = TONES[look];
+  const ink = look === "white" ? "#0d1017" : color[tone];
   const off = disabled || busy;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: off, busy }}
       disabled={off}
-      onPress={onPress}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
       style={({ pressed }) => [styles.button, box, (pressed || off) && { opacity: 0.6 }, style]}
     >
-      {busy ? <ActivityIndicator color={color[tone]} /> : <Txt bold tone={tone}>{title}</Txt>}
+      {busy ? <ActivityIndicator color={ink} /> : <Txt bold style={{ color: ink }}>{title}</Txt>}
     </Pressable>
   );
 }
@@ -95,20 +106,23 @@ export function Notice({ children, alert }: { children: ReactNode; alert?: boole
   );
 }
 
+/** What a page says when there is nothing on it yet. */
 export function Empty({ children }: { children: ReactNode }) {
-  const styles = useStyles();
+  const color = useColor();
   return (
-    <View style={styles.empty}>
-      <Txt tone="muted">{children}</Txt>
+    <View style={{ alignItems: "center", gap: 20, paddingVertical: 36, paddingHorizontal: 20 }}>
+      <View style={{ overflow: "hidden", borderRadius: 90 }}>
+        <DotArt words="empty" form="hole" width={180} height={180} gap={10} color={color.accent} />
+      </View>
+      <Txt tone="soft" style={{ textAlign: "center", maxWidth: 300 }}>{children}</Txt>
     </View>
   );
 }
 
-/** Shown until data arrives: a spinner, or what went wrong with a way to retry. */
+/** Shown until data arrives: moving dots, or what went wrong with a way to retry. */
 export function Loading({ error, retry }: { error?: unknown; retry: () => void }) {
-  const color = useColor();
   const styles = useStyles();
-  if (!error) return <ActivityIndicator color={color.muted} style={{ padding: 40 }} />;
+  if (!error) return <DotLoader />;
   return (
     <View style={[styles.empty, { gap: 14 }]}>
       <Txt tone="muted">{messageFor(error)}</Txt>

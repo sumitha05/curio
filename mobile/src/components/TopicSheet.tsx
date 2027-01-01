@@ -6,24 +6,27 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "re
 import { GestureDetector, useNativeGesture, usePanGesture } from "react-native-gesture-handler";
 import Animated, { FadeIn, scrollTo, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { type Graph, type GraphNode, imageSource } from "@/lib/api";
+import { api, type Graph, type GraphNode, imageSource, messageFor } from "@/lib/api";
 import { iosSpring } from "@/lib/motion";
+import { useRevision } from "@/lib/revision";
 import { useTabBarSpace } from "@/lib/tab-bar";
 import { makeStyles, useColor } from "@/lib/theme";
+import { done } from "@/lib/touch";
 import { Badges } from "@/components/Badges";
 import { ImageViewer } from "./Photos";
 import { IconButton } from "./Screen";
-import { Button, Eyebrow, Title, Txt } from "./ui";
+import { Button, Heading, Notice, Title, Txt } from "./ui";
 
 const HANDLE = 22;
 
-type Props = { graph: Graph; selected: GraphNode | undefined; onGo: (id: string) => void; onClose: () => void; onHeight: (height: number) => void };
+type Props = { graph: Graph; selected: GraphNode | undefined; onGo: (id: string) => void; onStarted: () => Promise<unknown>; onClose: () => void; onHeight: (height: number) => void; visiting?: boolean };
 
 /**
  * The chosen topic, in a sheet over the map that moves like the ones on iOS: on a spring, and with the finger.
+ * While `visiting` someone else's brain, it opens their topic as they share it.
  * It always has its full height and is moved down until only its content shows, so nothing is laid out again while it moves.
  */
-export function TopicSheet({ graph, selected, onGo, onClose, onHeight }: Props) {
+export function TopicSheet({ graph, selected, onGo, onStarted, onClose, onHeight, visiting = false }: Props) {
   const styles = useStyles();
   const full = Math.round(useWindowDimensions().height * 0.66);
   const [shown, setShown] = useState<{ topic: GraphNode; swapped: boolean } | null>(null); // stays while the sheet slides away
@@ -104,7 +107,7 @@ export function TopicSheet({ graph, selected, onGo, onClose, onHeight }: Props) 
             onContentSizeChange={(_, height) => measured(height)}
           >
             <Animated.View entering={shown.swapped ? FadeIn.duration(220) : undefined}>
-              <Topic graph={graph} topic={shown.topic} onGo={onGo} onClose={onClose} />
+              <Topic graph={graph} topic={shown.topic} onGo={onGo} onStarted={onStarted} onClose={onClose} visiting={visiting} />
             </Animated.View>
           </Animated.ScrollView>
         </GestureDetector>
@@ -113,7 +116,7 @@ export function TopicSheet({ graph, selected, onGo, onClose, onHeight }: Props) 
   );
 }
 
-function Topic({ graph, topic, onGo, onClose }: { graph: Graph; topic: GraphNode; onGo: (id: string) => void; onClose: () => void }) {
+function Topic({ graph, topic, onGo, onStarted, onClose, visiting }: { visiting: boolean; graph: Graph; topic: GraphNode; onGo: (id: string) => void; onStarted: () => Promise<unknown>; onClose: () => void }) {
   const color = useColor();
   const styles = useStyles();
   const router = useRouter();
@@ -131,7 +134,7 @@ function Topic({ graph, topic, onGo, onClose }: { graph: Graph; topic: GraphNode
       <View style={{ flexDirection: "row", alignItems: "flex-start", paddingLeft: 20, paddingRight: 8 }}>
         <View style={{ flex: 1, gap: 4, paddingTop: 6 }}>
           <Title size={28}>{topic.title}</Title>
-          <Txt tone="soft">{topic.shortDescription || "Quick capture · no description yet"}</Txt>
+          <Txt tone="soft">{topic.shortDescription || "No description yet"}</Txt>
           <Badges status={topic.status} tags={topic.tags} />
         </View>
         <IconButton label="Close" onPress={onClose}>
@@ -145,15 +148,16 @@ function Topic({ graph, topic, onGo, onClose }: { graph: Graph; topic: GraphNode
         </ScrollView>
       )}
       <View style={{ gap: 12, paddingHorizontal: 20 }}>
-        <Button look="tinted" title="Open full note" onPress={() => router.push(`/concept/${topic.id}`)} />
-        <Eyebrow>Connections</Eyebrow>
-        {connections.length === 0 && <Txt tone="muted">{topic.isMaster ? "No curios yet." : "Not connected yet."}</Txt>}
+        {topic.exploreLater && <StartExploring id={topic.id} onStarted={onStarted} />}
+        <Button look="tinted" title={visiting ? "Open topic" : "Open full note"} onPress={() => router.push(visiting ? `/shared/${topic.id}` : `/concept/${topic.id}`)} />
+        {!topic.exploreLater && <Heading>Connections</Heading>}
+        {!topic.exploreLater && connections.length === 0 && <Txt tone="muted">{topic.isMaster ? "No curios yet." : "Not connected yet."}</Txt>}
         {connections.map((r) => {
           const outgoing = r.source === topic.id;
           const otherId = outgoing ? r.target : r.source;
           return (
-            <Pressable key={r.id} accessibilityRole="button" onPress={() => onGo(otherId)} style={{ gap: 2, borderRadius: 10, backgroundColor: color.raised, padding: 12 }}>
-              <Txt size={12} tone="muted">{outgoing ? `${r.type} →` : `← ${r.type}`}</Txt>
+            <Pressable key={r.id} accessibilityRole="button" onPress={() => onGo(otherId)} style={({ pressed }) => ({ gap: 1, borderLeftWidth: 2, borderLeftColor: color.accent, paddingLeft: 14, paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
+              <Txt size={13} tone="muted">{outgoing ? `${r.type} →` : `← ${r.type}`}</Txt>
               <Txt>{titles.get(otherId)}</Txt>
               {r.explanation !== "" && <Txt size={13} tone="muted">{r.explanation}</Txt>}
             </Pressable>
@@ -162,6 +166,33 @@ function Topic({ graph, topic, onGo, onClose }: { graph: Graph; topic: GraphNode
       </View>
       <ImageViewer source={open ? imageSource(open) : null} onClose={() => setOpen(null)} />
     </View>
+  );
+}
+
+/** Turns a Rabbit Hole into a Master topic, which joins it to the brain. */
+function StartExploring({ id, onStarted }: { id: string; onStarted: () => Promise<unknown> }) {
+  const { refresh } = useRevision();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function start() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api(`/concepts/${id}/start`, "POST", {});
+      done();
+      await Promise.all([onStarted(), refresh()]);
+    } catch (error) {
+      setProblem(messageFor(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Txt tone="muted">One of your Rabbit Holes. Starting it makes it a Master topic.</Txt>
+      {problem && <Notice alert>{problem}</Notice>}
+      <Button look="primary" title="Start exploring" busy={busy} onPress={start} />
+    </>
   );
 }
 

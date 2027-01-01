@@ -3,6 +3,7 @@ import { type LayoutRectangle, Pressable, StyleSheet, View } from "react-native"
 import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { GLIDE } from "@/lib/motion";
 import { makeStyles, useColor } from "@/lib/theme";
+import { tick } from "@/lib/touch";
 import { Label, Txt } from "./ui";
 
 type Option<T> = { value: T; label: string; hint?: string };
@@ -31,7 +32,10 @@ export function Choice<T extends string | boolean>({ label, bare, options, value
             key={String(option.value)}
             accessibilityRole="radio"
             accessibilityState={{ checked: option.value === value }}
-            onPress={() => onChange(option.value)}
+            onPress={() => {
+              tick();
+              onChange(option.value);
+            }}
             onLayout={({ nativeEvent: { layout } }) => {
               spots.current.set(option.value, layout);
               if (option.value === value) spot.value = layout; // straight there: the row is new, or has changed shape

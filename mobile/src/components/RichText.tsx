@@ -20,14 +20,14 @@ export const useNoteLook = makeStyles((color) => ({
     ul: { bulletColor: color.muted, bulletSize: 6, marginLeft: 8, gapWidth: 12 },
     ulCheckbox: { boxSize: 18, gapWidth: 10, marginLeft: 2, boxColor: color.accent },
   } satisfies HtmlStyle,
-  text: { fontFamily: font.body, fontSize: 16, lineHeight: 24, color: color.ink },
+  text: { fontFamily: font.body, fontSize: 16, lineHeight: 30, color: color.ink },
 }));
 
-/** A saved note, to read. */
-export function RichText({ html }: { html: string }) {
+/** A saved note, to read. `short` can't be selected, for where touching it opens something. */
+export function RichText({ html, short }: { html: string; short?: boolean }) {
   const look = useNoteLook();
   return (
-    <EnrichedText selectable style={look.text} htmlStyle={look.html} onLinkPress={({ url }) => (/^https?:/i.test(url) ? WebBrowser.openBrowserAsync(url) : Linking.openURL(url)).catch(() => {})}>
+    <EnrichedText selectable={!short} style={look.text} htmlStyle={look.html} onLinkPress={({ url }) => (/^https?:/i.test(url) ? WebBrowser.openBrowserAsync(url) : Linking.openURL(url)).catch(() => {})}>
       {asDocument(html)}
     </EnrichedText>
   );

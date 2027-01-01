@@ -25,7 +25,7 @@ export function Brain({ width, height, onTap, onTurn, facing }: { width: number;
     const brain = createBrain(gl);
     const readColors = () => {
       const style = getComputedStyle(document.documentElement);
-      const dark = document.documentElement.dataset.theme === "dark";
+      const dark = style.colorScheme === "dark";
       const color = (name: string) => style.getPropertyValue(name).trim();
       return { page: color("--bg"), dots: color(dark ? "--on-fill" : "--fill"), glow: color("--accent"), dark };
     };
@@ -46,14 +46,18 @@ export function Brain({ width, height, onTap, onTurn, facing }: { width: number;
     wake();
     brainRef.current = brain;
     wakeRef.current = wake;
-    const theme = new MutationObserver(() => {
+    const recolor = () => {
       colors = readColors();
       wake();
-    });
+    };
+    const theme = new MutationObserver(recolor);
+    const device = matchMedia("(prefers-color-scheme: dark)");
+    device.addEventListener("change", recolor);
     theme.observe(document.documentElement, { attributeFilter: ["data-theme"] });
     return () => {
       cancelAnimationFrame(frame);
       theme.disconnect();
+      device.removeEventListener("change", recolor);
       brainRef.current = null;
     };
   }, []);

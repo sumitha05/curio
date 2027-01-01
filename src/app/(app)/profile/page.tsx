@@ -1,6 +1,8 @@
+import { cookies } from "next/headers";
 import { signOut } from "@/auth";
 import { PageTransition } from "@/components/PageTransition";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeChoice } from "@/components/ThemeChoice";
+import { toScheme } from "@/lib/scheme";
 import { authConfigured, getUserEmail, requireUserId } from "@/lib/user";
 
 export default async function ProfilePage() {
@@ -13,8 +15,8 @@ export default async function ProfilePage() {
           <h2 className="label">Signed in as</h2>
           <p className="font-semibold break-words">{await getUserEmail()}</p>
         </section>
-        <section aria-label="Appearance" className="card px-5 py-3">
-          <ThemeToggle />
+        <section className="card p-5">
+          <ThemeChoice saved={toScheme((await cookies()).get("scheme")?.value)} />
         </section>
         {authConfigured && (
           <form

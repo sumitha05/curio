@@ -43,6 +43,34 @@
       "when": 1798740977597,
       "tag": "0005_timeline_and_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798779553246,
+      "tag": "0006_cover",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798782510922,
+      "tag": "0007_people_and_pro",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798784570635,
+      "tag": "0008_orbit",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798787883227,
+      "tag": "0009_synapse",
+      "breakpoints": true
     }
   ]
 }

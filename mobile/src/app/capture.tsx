@@ -17,6 +17,7 @@ import { findTitle, readShare, repeatsTitle } from "@/lib/page-title";
 import { type Photo, uploadPhoto } from "@/lib/photos";
 import { useRevision } from "@/lib/revision";
 import { useColor } from "@/lib/theme";
+import { done } from "@/lib/touch";
 
 type Kind = "master" | "child" | "later"; // "later" goes to the Rabbit Holes
 const KINDS: { value: Kind; label: string }[] = [
@@ -120,12 +121,13 @@ function CaptureForm() {
     setUnsent(null);
     if (then === "save") {
       allowClose();
-      if (saved.exploreLater) return router.dismissTo("/discoveries"); // where the Rabbit Holes are
-      return router.replace(`/concept/${saved.id}`);
+      if (saved.existed) return router.replace(`/concept/${saved.id}`);
+      return router.dismissTo({ pathname: "/universe", params: { added: saved.id } }); // where it flies into the brain
     }
     const nextFrom = saved.nextFromId === saved.id ? { id: saved.id, title: saved.title } : saved.nextFromId ? from : null;
     setDraft({ title: "", note: "", url: "", kind: "child", existing: null, status: "unverified", from: nextFrom, photos: [], tags: [] });
     setTagging(false);
+    done();
     setMessage({ text: `${saved.existed ? "Added to" : "Saved"} “${saved.title}”. What’s next?` });
     titleRef.current?.focus();
   }
