@@ -44,6 +44,8 @@ export const concepts = pgTable("concepts", {
   cover: text("cover"),
   // Never shown to others, even when the rest of the brain is.
   isPrivate: boolean("is_private").notNull().default(false),
+  // One of the examples someone new starts with (see lib/samples.ts). It stops being one when it is changed.
+  isSample: boolean("is_sample").notNull().default(false),
   // The topic in someone else's brain that this was saved from.
   savedFromId: uuid("saved_from_id").references((): AnyPgColumn => concepts.id, { onDelete: "set null" }),
   savedAt: timestamp("saved_at", { withTimezone: true }),

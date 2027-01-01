@@ -403,3 +403,15 @@ body {
     animation-duration: 0s !important;
   }
 }
+
+/* The dots while Curio listens. */
+.voice-dot {
+  animation: voice 0.9s ease-in-out infinite alternate;
+}
+@keyframes voice {
+  from { opacity: 0.35; }
+  to { opacity: 1; transform: scaleY(4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-dot { animation: none; }
+}

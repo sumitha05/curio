@@ -6,13 +6,15 @@ import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrainMap } from "@/components/BrainMap";
 import { MatchList } from "@/components/ConceptPicker";
+import { EmptyBrain } from "@/components/EmptyBrain";
 import { RecapBanner } from "@/components/RecapBanner";
 import { IconButton } from "@/components/Screen";
 import { TopicSheet } from "@/components/TopicSheet";
-import { Empty, Field, Loading, Notice, Title, Txt } from "@/components/ui";
-import { type Graph, messageFor, type Orbit, useApi } from "@/lib/api";
+import { Button, Field, Loading, Notice, Title, Txt } from "@/components/ui";
+import { api, type Graph, messageFor, type Orbit, useApi } from "@/lib/api";
 import { mainTopics } from "@/lib/in-view";
 import { randomTopic } from "@/lib/random-topic";
+import { useAction } from "@/lib/use-action";
 import { useRecapNews } from "@/lib/recap";
 import { useTabBarSpace } from "@/lib/tab-bar";
 import { findable } from "@/lib/tags";
@@ -27,6 +29,7 @@ export default function Universe() {
   const { data, error, reload } = useApi<Graph>("/universe");
   const { data: orbit } = useApi<Orbit>("/orbit");
   const recap = useRecapNews();
+  const clearing = useAction();
   const [selection, setSelection] = useState<{ id: string } | null>(null); // a new object each time, so choosing it again brings it back to the front
   const [covered, setCovered] = useState(0); // how much of the map the sheet covers
   const [query, setQuery] = useState("");
@@ -92,6 +95,12 @@ export default function Universe() {
         )}
         {main && !q && !selection && !recap.news && <Txt size={13} tone="muted">{`Showing the ${main.size} most connected of ${data!.concepts.length} topics. Search to reach any other.`}</Txt>}
         {data && error ? <Notice alert>{messageFor(error)}</Notice> : null}
+        {data?.concepts.some((c) => c.isSample) && !q && !selection && (
+          <View style={styles.examples}>
+            <Txt size={14} tone="soft" style={{ flex: 1, lineHeight: 20 }}>{clearing.error ?? "These are examples, to show how Curio works."}</Txt>
+            <Button look="tinted" title="Remove" busy={clearing.busy} onPress={() => clearing.run(() => api("/samples", "DELETE")).then((ok) => void (ok && reload()))} style={{ minHeight: 40, paddingHorizontal: 16 }} />
+          </View>
+        )}
         {recap.news && !q && !selection && <RecapBanner news={recap.news} onOpen={() => router.push(`/recap/${recap.news!.period}`)} onDismiss={recap.dismiss} />}
       </View>
       {!data && (
@@ -99,19 +108,16 @@ export default function Universe() {
           <Loading error={error} retry={reload} />
         </View>
       )}
-      {data?.concepts.length === 0 && (
-        <View style={{ padding: 20 }}>
-          <Empty>Your brain is empty. Tap + to capture the first thing you find, and it appears here.</Empty>
-        </View>
-      )}
+      {data?.concepts.length === 0 && <EmptyBrain tint={data.brain.color} space={tabBarSpace} onChange={reload} />}
       {data && data.concepts.length > 0 && <BrainMap graph={data} orbit={orbit?.people} onVisit={(handle) => router.push(`/person/${handle}`)} space={tabBarSpace} selection={selection} covered={covered} onSelect={select} onBrainTap={openRandom} landed={landed} onLand={arriving && !still ? land : null} />}
       {data && <TopicSheet graph={data} selected={selected} onGo={goTo} onStarted={reload} onClose={close} onHeight={setCovered} />}
     </View>
   );
 }
 
-const useStyles = makeStyles(() =>
+const useStyles = makeStyles((color) =>
   StyleSheet.create({
+    examples: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, borderRadius: 18, backgroundColor: color.raised },
     matches: { position: "absolute", top: "100%", left: 0, right: 0, marginTop: 4 },
   }),
 );

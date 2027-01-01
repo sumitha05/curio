@@ -167,6 +167,7 @@ export async function captureConcept(userId: string, input: Capture) {
         isMaster: existing.isMaster || isMaster,
         // Capturing a Rabbit Hole as a normal topic starts it. A topic that has started never goes back.
         exploreLater: existing.exploreLater && exploreLater,
+        isSample: false,
         updatedAt: new Date(),
       })
       .where(eq(concepts.id, existing.id));
@@ -243,7 +244,7 @@ export async function editConcept(userId: string, id: string, { title, shortDesc
   const db = await getDb();
   const updated = await db
     .update(concepts)
-    .set({ title: title?.slice(0, TITLE_MAX), shortDescription: shortDescription?.slice(0, SHORT_MAX), isMaster, isPrivate, ...(tags && { tags: cleanTags(tags, await listTags(userId)) }), status: status === undefined ? undefined : toStatus(status), updatedAt: new Date() })
+    .set({ title: title?.slice(0, TITLE_MAX), shortDescription: shortDescription?.slice(0, SHORT_MAX), isMaster, isPrivate, ...(tags && { tags: cleanTags(tags, await listTags(userId)) }), status: status === undefined ? undefined : toStatus(status), isSample: false, updatedAt: new Date() })
     .where(and(eq(concepts.id, id), eq(concepts.userId, userId)))
     .returning({ id: concepts.id });
   if (updated.length > 0 && detailedNotes) await insertNote(userId, id, fromPlainText(detailedNotes));
@@ -256,10 +257,16 @@ export async function addNote(userId: string, conceptId: string, html: string) {
   const db = await getDb();
   const [concept] = await db
     .update(concepts)
-    .set({ updatedAt: new Date() })
+    .set({ isSample: false, updatedAt: new Date() })
     .where(and(eq(concepts.id, conceptId), eq(concepts.userId, userId)))
     .returning({ id: concepts.id });
   return concept ? { id: await insertNote(userId, conceptId, cleanNote(html)) } : null;
+}
+
+/** An example that was changed is a topic like any other from then on. */
+async function keep(conceptId: string) {
+  const db = await getDb();
+  await db.update(concepts).set({ isSample: false }).where(and(eq(concepts.id, conceptId), eq(concepts.isSample, true)));
 }
 
 export async function editNote(userId: string, id: string, html: string) {
@@ -269,7 +276,8 @@ export async function editNote(userId: string, id: string, html: string) {
     .update(notes)
     .set({ body: cleanNote(html), updatedAt: new Date() })
     .where(and(eq(notes.id, id), eq(notes.userId, userId)))
-    .returning({ id: notes.id });
+    .returning({ conceptId: notes.conceptId });
+  if (updated.length > 0) await keep(updated[0].conceptId);
   return updated.length > 0;
 }
 
@@ -408,6 +416,7 @@ export async function addImage(userId: string, conceptId: string, base64: string
     .insert(conceptImages)
     .values({ userId, conceptId, noteId: entry, data: sql`decode(${bytes.toString("base64")}, 'base64')` })
     .returning({ id: conceptImages.id });
+  await keep(conceptId);
   if (asCover) {
     await chooseCover(userId, conceptId, image.id);
     await db.delete(conceptImages).where(and(eq(conceptImages.conceptId, conceptId), eq(conceptImages.userId, userId), isNull(conceptImages.noteId), ne(conceptImages.id, image.id)));
@@ -501,7 +510,7 @@ export async function getGraph(userId: string, shared = false) {
   const db = await getDb();
   const [conceptRows, relationshipRows, imageRows] = await Promise.all([
     db
-      .select({ ...summary, exploreLater: concepts.exploreLater })
+      .select({ ...summary, exploreLater: concepts.exploreLater, isSample: concepts.isSample })
       .from(concepts)
       .where(and(eq(concepts.userId, userId), shared ? and(eq(concepts.isPrivate, false), eq(concepts.exploreLater, false)) : undefined)),
     db
@@ -561,7 +570,7 @@ export async function startExploring(userId: string, id: string) {
   const now = new Date();
   const [topic] = await db
     .update(concepts)
-    .set({ exploreLater: false, isMaster: true, createdAt: now, updatedAt: now })
+    .set({ exploreLater: false, isMaster: true, isSample: false, createdAt: now, updatedAt: now })
     .where(and(eq(concepts.id, id), eq(concepts.userId, userId), eq(concepts.exploreLater, true)))
     .returning({ title: concepts.title });
   return topic ?? null;

@@ -1,11 +1,13 @@
 "use client";
 
-import { ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ImagePlus, Mic, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { deleteImage, deleteNote, saveNote, uploadImage } from "@/app/actions";
 import { RichEditor, ToolButton, useRichEditor } from "@/components/RichEditor";
+import { VoiceBar } from "@/components/VoiceBar";
 import { byDay, timeLabel } from "@/lib/dates";
 import { toJpeg } from "@/lib/shrink-image";
+import { useVoice } from "@/lib/voice";
 
 export type Entry = { id: string; at: string; html: string; images: string[] };
 
@@ -107,6 +109,9 @@ function Composer({ conceptId, entry, onClose }: { conceptId: string; entry?: En
   const urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
+  const addWords = (words: string) => void (words && editor?.chain().focus("end").insertContent({ type: "text", text: editor.isEmpty ? words : ` ${words}` }).run());
+  const voice = useVoice({ onEnd: addWords });
+
   function add(files: File[]) {
     const next = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
     urls.current.push(...next.map(({ url }) => url));
@@ -115,6 +120,7 @@ function Composer({ conceptId, entry, onClose }: { conceptId: string; entry?: En
 
   function save() {
     if (!editor) return;
+    addWords(voice.cancel()); // saving while still speaking
     if (editor.isEmpty && kept.length + added.length === 0) return setError("Write something or add an image first.");
     setError(null);
     start(async () => {
@@ -144,8 +150,11 @@ function Composer({ conceptId, entry, onClose }: { conceptId: string; entry?: En
   return (
     <div className="flex flex-col gap-3">
       <RichEditor editor={editor}>
+        {voice.available && <ToolButton label={voice.on ? "Stop listening" : "Speak your note"} Icon={Mic} on={voice.on} onClick={voice.on ? voice.stop : voice.start} />}
         <ToolButton label="Add images" Icon={ImagePlus} onClick={() => picker.current?.click()} />
       </RichEditor>
+      {voice.problem && <p role="alert" className="notice">{voice.problem}</p>}
+      {voice.on && <VoiceBar words={voice.words} onStop={voice.stop} />}
       <input
         ref={picker}
         type="file"

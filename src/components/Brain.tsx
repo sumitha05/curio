@@ -7,7 +7,7 @@ import type { Pose } from "@/lib/orbit";
 /** The brain at the centre of the Brain page. It turns by itself or by dragging, and tapping one of its dots calls `onTap`.
  * `onTurn` hears of every move, so the topics can turn with it. While `facing` something it holds still.
  * The app shows the same one (mobile/src/components/Brain.tsx). */
-export function Brain({ width, height, onTap, onTurn, facing }: { width: number; height: number; onTap: () => void; onTurn: (pose: Pose) => void; facing: { angle: number } | null }) {
+export function Brain({ width, height, onTap, onTurn, facing, label = "Open a random Master topic" }: { width: number; height: number; onTap: () => void; onTurn: (pose: Pose) => void; facing: { angle: number } | null; label?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const brainRef = useRef<Brain3D>(null);
   const wakeRef = useRef(() => {});
@@ -89,7 +89,7 @@ export function Brain({ width, height, onTap, onTurn, facing }: { width: number;
       <canvas ref={canvasRef} aria-hidden="true" width={width * 2} height={height * 2} className="block size-full" />
       <button
         type="button"
-        aria-label="Open a random Master topic"
+        aria-label={label}
         className="absolute inset-0 cursor-grab touch-none rounded-[50%] active:cursor-grabbing"
         onPointerDown={(event) => {
           event.stopPropagation(); // or it would move the map too

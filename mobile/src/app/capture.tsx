@@ -1,12 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { clearSharedPayloads, getSharedPayloads } from "expo-sharing";
-import { Link, Tag, X } from "lucide-react-native";
+import { Link, Mic, Tag, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, type ScrollViewInstance, type TextInputInstance, View } from "react-native";
 import { Choice } from "@/components/Choice";
 import { ConceptPicker, MatchList, Picked, useMatches } from "@/components/ConceptPicker";
 import { Photos } from "@/components/Photos";
 import { IconButton, StackScreen } from "@/components/Screen";
+import { VoiceBar } from "@/components/VoiceBar";
 import { TypeTag } from "@/components/TypeTag";
 import { TagField } from "@/components/Tags";
 import { Button, Field, Label, Notice, Txt } from "@/components/ui";
@@ -16,8 +17,10 @@ import { siteOf, takeLink } from "@/lib/link";
 import { findTitle, readShare, repeatsTitle } from "@/lib/page-title";
 import { type Photo, uploadPhoto } from "@/lib/photos";
 import { useRevision } from "@/lib/revision";
+import { join, nameFrom } from "@/lib/spoken";
 import { useColor } from "@/lib/theme";
 import { done } from "@/lib/touch";
+import { useVoice } from "@/lib/voice";
 
 type Kind = "master" | "child" | "later"; // "later" goes to the Rabbit Holes
 const KINDS: { value: Kind; label: string }[] = [
@@ -38,7 +41,7 @@ function CaptureForm() {
   const color = useColor();
   const router = useRouter();
   const { refresh: refreshRevision } = useRevision();
-  const params = useLocalSearchParams<{ from?: string; fromTitle?: string; shared?: string }>();
+  const params = useLocalSearchParams<{ from?: string; fromTitle?: string; shared?: string; first?: string }>();
   const [draft, setDraft] = useState<Draft>(() => {
     const share = params.shared ? readShare(getSharedPayloads().map((payload) => payload.value).join("\n").trim()) : null;
     // Without a link, a few shared words are the topic itself. Longer text is a note about it.
@@ -71,6 +74,23 @@ function CaptureForm() {
     });
   const startsHere = kind === "master" && !existing?.isMaster; // a new Master topic starts an exploration, so it didn’t come up during one
   const matches = useMatches(existing ? "" : title);
+
+  // Spoken words go after what was already written. Without a name yet, the topic is called after the first of them.
+  const written = useRef("");
+  const voice = useVoice({
+    onWords: (words) => set({ note: join(written.current, words) }),
+    onEnd: (words, beforePause) =>
+      setDraft((old) => {
+        if (!words || old.title.trim() || old.existing) return old;
+        const name = nameFrom(words, beforePause);
+        return { ...old, title: name, note: repeatsTitle(old.note, name) ? "" : old.note };
+      }),
+  });
+  function speak() {
+    written.current = note;
+    setMessage(null);
+    voice.start();
+  }
 
   const [unsent, setUnsent] = useState<{ saved: Saved; photos: Photo[] } | null>(null); // saved, but these photos didn't upload
   const filled = !!(title.trim() || note.trim() || url || existing || photos.length || tags.length);
@@ -133,8 +153,11 @@ function CaptureForm() {
   }
 
   /** `sameName` is what was answered when a topic of the same name turned up. */
-  async function save(then: "save" | "another", sameName?: { merge: string } | "new") {
-    if (!existing && !title.trim()) {
+  async function save(then: "save" | "another", sameName?: { merge: string } | "new", named = title) {
+    const spoken = voice.cancel(); // saving while still speaking
+    const name = named.trim() || !spoken ? named : nameFrom(spoken, voice.beforePause());
+    if (name !== title) set({ title: name });
+    if (!existing && !name.trim()) {
       setMessage({ text: "Add what you found first.", alert: true });
       return titleRef.current?.focus();
     }
@@ -146,8 +169,8 @@ function CaptureForm() {
         // Choosing a type says this is a view of its own, so there is nothing to ask.
         sameName: sameName === "new" || status !== "unverified" ? "new" : "ask",
         status,
-        title: existing?.title ?? title,
-        shortDescription: note,
+        title: existing?.title ?? name,
+        shortDescription: name !== title && repeatsTitle(note, name) ? "" : note,
         sourceUrl: url,
         tags,
         isMaster: kind === "master",
@@ -158,8 +181,8 @@ function CaptureForm() {
         const { id, title } = saved.duplicate;
         Alert.alert(`You already have “${title}”`, "Merge this into it, or keep both?", [
           { text: "Cancel", style: "cancel" },
-          { text: "Keep both", onPress: () => save(then, "new") },
-          { text: "Merge", onPress: () => save(then, { merge: id }) },
+          { text: "Keep both", onPress: () => save(then, "new", name) },
+          { text: "Merge", onPress: () => save(then, { merge: id }, name) },
         ], { cancelable: true });
         return;
       }
@@ -193,6 +216,7 @@ function CaptureForm() {
 
   return (
     <StackScreen title="Quick Capture" sheet ref={scrollRef}>
+      {params.first && !message && <Txt tone="soft">You haven’t added anything yet. Add your first note.</Txt>}
       {message && <Notice alert={message.alert}>{message.text}</Notice>}
       {existing ? (
         <View style={{ gap: 8 }}>
@@ -226,10 +250,11 @@ function CaptureForm() {
         <Field
           ref={noteRef}
           multiline
+          editable={!voice.on}
           accessibilityLabel="Note"
           value={note}
           onChangeText={(value) => write("note", value)}
-          placeholder={existing ? "What’s new about it? Add a note or paste a link" : "Add a note or paste a link"}
+          placeholder={voice.on ? "Listening…" : existing ? "What’s new about it? Add a note or paste a link" : "Add a note or paste a link"}
           style={{ backgroundColor: "transparent", borderColor: "transparent" }}
         />
         {url !== "" && (
@@ -248,6 +273,11 @@ function CaptureForm() {
             onAdd={(added) => setDraft((old) => ({ ...old, photos: [...old.photos, ...added.filter((a) => !old.photos.some((p) => p.uri === a.uri))] }))}
             onRemove={(uri) => setDraft((old) => ({ ...old, photos: old.photos.filter((photo) => photo.uri !== uri) }))}
           >
+            {!voice.on && (
+              <IconButton label="Speak your note" onPress={speak}>
+                <Mic color={color.accent} size={22} />
+              </IconButton>
+            )}
             {!tagging && (
               <IconButton label="Add tags" onPress={() => setTagging(true)}>
                 <Tag color={color.accent} size={22} />
@@ -256,6 +286,8 @@ function CaptureForm() {
           </Photos>
         </View>
       </View>
+      {voice.problem && <Notice alert>{voice.problem}</Notice>}
+      {voice.on && <VoiceBar voice={voice} />}
       {tagging && <TagField bare autoFocus tags={tags} onChange={(value) => set({ tags: value })} />}
       {/* What is already being explored can’t be left for later. */}
       {!existing?.isMaster && <Choice bare label="Topic type" options={existing ? KINDS.slice(0, 2) : KINDS} value={kind} onChange={(value) => set({ kind: value })} />}

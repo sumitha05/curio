@@ -3,7 +3,7 @@
     "name": "Curio",
     "slug": "curio",
     "scheme": "curio",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "app.curio.mobile",
-      "versionCode": 11,
+      "versionCode": 12,
       "adaptiveIcon": {
         "backgroundColor": "#2a42aa",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -41,7 +41,7 @@
         {
           "photosPermission": "Curio uses the photos you pick to add them to your concepts.",
           "cameraPermission": "Curio uses the camera so you can add a photo to a concept.",
-          "microphonePermission": false
+          "microphonePermission": "Curio listens while you speak a note, to turn it into words."
         }
       ],
       [
@@ -101,6 +101,13 @@
           "android": {
             "extraProguardRules": "# The brain is drawn in expo-gl's view, which is created by name. Without this the release app crashes.\n-keep class expo.modules.gl.** { *; }"
           }
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Curio listens while you speak a note, to turn it into words.",
+          "speechRecognitionPermission": "Curio uses speech recognition to turn what you say into a note."
         }
       ],
       "./plugins/release-signing",

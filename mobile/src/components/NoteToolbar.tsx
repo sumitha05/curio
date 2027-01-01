@@ -1,4 +1,4 @@
-import { Bold, Check, Code, Heading1, Heading2, Heading3, Italic, KeyboardOff, Link, List, ListOrdered, ListTodo, type LucideIcon, Quote, SquareCode, Strikethrough, Underline, X } from "lucide-react-native";
+import { Bold, Check, Code, Heading1, Heading2, Heading3, Italic, KeyboardOff, Link, List, ListOrdered, ListTodo, type LucideIcon, Mic, Quote, SquareCode, Strikethrough, Underline, X } from "lucide-react-native";
 import { type RefObject, useState } from "react";
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { EnrichedTextInputInstance, OnChangeStateEvent } from "react-native-enriched-html";
@@ -27,7 +27,7 @@ const TOOLS: Tool[] = [
 ];
 
 /** The formatting bar above the keyboard. Adding a link turns it into a box for the address. */
-export function NoteToolbar({ editor, state, selection, onPhoto, onUse }: { editor: RefObject<EnrichedTextInputInstance | null>; state: OnChangeStateEvent | null; selection: RefObject<Selection>; onPhoto: (from: "camera" | "gallery") => void; onUse: () => void }) {
+export function NoteToolbar({ editor, state, selection, onPhoto, onSpeak, speaking, onUse }: { editor: RefObject<EnrichedTextInputInstance | null>; state: OnChangeStateEvent | null; selection: RefObject<Selection>; onPhoto: (from: "camera" | "gallery") => void; onSpeak: () => void; speaking: boolean; onUse: () => void }) {
   const color = useColor();
   const styles = useStyles();
   const [link, setLink] = useState<{ at: Selection; url: string } | null>(null);
@@ -66,6 +66,7 @@ export function NoteToolbar({ editor, state, selection, onPhoto, onUse }: { edit
   return (
     <View style={styles.bar}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ alignItems: "center", paddingHorizontal: 6 }}>
+        <Item label={speaking ? "Stop listening" : "Speak your note"} Icon={Mic} on={speaking} onPress={onSpeak} />
         {PHOTO_BUTTONS.map(({ from, label, Icon }) => (
           <Item key={from} label={label} Icon={Icon} onPress={() => onPhoto(from)} />
         ))}

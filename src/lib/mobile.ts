@@ -42,6 +42,7 @@ export async function exchangeCode(code: string, verifier: string) {
 
 async function createSession(email: string) {
   if (!isAllowed(email)) return null;
+  await userIdForEmail(email); // so the account is ready before the app asks for several things at once
   return { email, token: await encode({ ...TOKEN, secret: secret(), token: { email } }) };
 }
 

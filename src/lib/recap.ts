@@ -20,12 +20,17 @@ function previous(period: string) {
 async function readAll(userId: string, zone: string) {
   const db = await getDb();
   const [topics, written, links] = await Promise.all([
-    db.select({ id: concepts.id, title: concepts.title, tags: concepts.tags, status: concepts.status, isMaster: concepts.isMaster, isPrivate: concepts.isPrivate, later: concepts.exploreLater, at: concepts.createdAt }).from(concepts).where(eq(concepts.userId, userId)),
+    db.select({ id: concepts.id, title: concepts.title, tags: concepts.tags, status: concepts.status, isMaster: concepts.isMaster, isPrivate: concepts.isPrivate, later: concepts.exploreLater, isSample: concepts.isSample, at: concepts.createdAt }).from(concepts).where(eq(concepts.userId, userId)),
     db.select({ conceptId: notes.conceptId, at: notes.createdAt }).from(notes).where(eq(notes.userId, userId)),
     db.select({ source: relationships.sourceConceptId, target: relationships.targetConceptId, at: relationships.createdAt }).from(relationships).where(eq(relationships.userId, userId)),
   ]);
   const dated = <T extends { at: Date }>(rows: T[]) => rows.map((row) => ({ ...row, day: dayOf(row.at, zone) }));
-  return { topics: dated(topics.filter((topic) => !topic.later)), written: dated(written), links: dated(links) };
+  const samples = new Set(topics.filter((topic) => topic.isSample).map((topic) => topic.id));
+  return {
+    topics: dated(topics.filter((topic) => !topic.later && !topic.isSample)),
+    written: dated(written.filter((note) => !samples.has(note.conceptId))),
+    links: dated(links.filter((link) => !samples.has(link.source) && !samples.has(link.target))),
+  };
 }
 
 /** The months and years that are over and in which something was added, the newest first. A year comes before its last month. */

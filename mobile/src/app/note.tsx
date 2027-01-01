@@ -8,12 +8,14 @@ import { NoteToolbar } from "@/components/NoteToolbar";
 import { PhotoGrid, usePhotoPicker } from "@/components/Photos";
 import { asDocument, useNoteLook } from "@/components/RichText";
 import { IconButton, StackScreen } from "@/components/Screen";
+import { VoiceBar } from "@/components/VoiceBar";
 import { Button, Loading, Notice, Title } from "@/components/ui";
 import { api, type ConceptDetail, type Entry, imageSource, useApi } from "@/lib/api";
 import { useAskBeforeClosing } from "@/lib/ask-before-closing";
 import { MAX_IMAGES, type Photo, uploadPhoto } from "@/lib/photos";
 import { useColor } from "@/lib/theme";
 import { useAction } from "@/lib/use-action";
+import { useVoice } from "@/lib/voice";
 
 type Params = { concept: string; title?: string; note?: string };
 
@@ -29,6 +31,9 @@ function SavedNote(params: Params) {
   if (entry) return <Editor {...params} entry={entry} />;
   return <StackScreen title="Note">{data ? <Notice alert>This note no longer exists.</Notice> : <Loading error={error} retry={reload} />}</StackScreen>;
 }
+
+/** A note with a paragraph of plain words at its end. */
+const withWords = (html: string, words: string) => `${wordsIn(html) ? html.replace(/<\/?html>/g, "").trim() : ""}<p>${words.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`;
 
 /** The words in a note, to tell whether anything was typed. */
 const wordsIn = (html: string) => html.replace(/<[^>]*>/g, "").trim();
@@ -58,7 +63,14 @@ function Editor({ concept, title, entry: initial }: Params & { entry?: Entry }) 
   const [problem, setProblem] = useState<string | null>(null);
   const save = useAction();
   const picker = usePhotoPicker(MAX_IMAGES - kept.length - added.length, (photos) => setAdded((old) => [...old, ...photos.filter((photo) => !old.some((other) => other.uri === photo.uri))]));
-  const unsaved = typed || ticked || (formatted && !!entry) || added.length > 0 || kept.length !== (entry?.images.length ?? 0);
+  const voice = useVoice({
+    onEnd: async (words) => {
+      if (!words) return;
+      const html = (await editor.current?.getHTML()) ?? "";
+      editor.current?.setValue(asDocument(withWords(html, words)));
+    },
+  });
+  const unsaved = (voice.on && voice.words !== "") || typed || ticked || (formatted && !!entry) || added.length > 0 || kept.length !== (entry?.images.length ?? 0);
   const allowClose = useAskBeforeClosing(unsaved, "Close without saving?", "What you’ve written here will be lost.");
 
   function close() {
@@ -67,7 +79,10 @@ function Editor({ concept, title, entry: initial }: Params & { entry?: Entry }) 
   }
 
   async function done() {
-    const html = (await editor.current?.getHTML()) ?? "";
+    const spoken = voice.cancel();
+    const before = (await editor.current?.getHTML()) ?? "";
+    const html = spoken ? withWords(before, spoken) : before;
+    if (spoken) editor.current?.setValue(asDocument(html)); // in case it can’t be saved
     const empty = !wordsIn(html);
     if (empty && kept.length + added.length === 0) return setProblem("Write something or add an image first.");
     setProblem(null);
@@ -97,7 +112,7 @@ function Editor({ concept, title, entry: initial }: Params & { entry?: Entry }) 
     ]);
   }
 
-  const problems = problem ?? save.error ?? picker.problem;
+  const problems = problem ?? save.error ?? picker.problem ?? voice.problem;
   const photos = [
     ...kept.map((id) => ({ key: id, source: imageSource(id) })),
     ...added.map((photo) => ({ key: photo.uri, source: { uri: photo.uri } })),
@@ -161,7 +176,12 @@ function Editor({ concept, title, entry: initial }: Params & { entry?: Entry }) 
           />
         </View>
       )}
-      <NoteToolbar editor={editor} state={state} selection={selection} onPhoto={picker.add} onUse={() => setFormatted(true)} />
+      {voice.on && (
+        <View style={{ paddingHorizontal: 20, paddingVertical: 12 }}>
+          <VoiceBar voice={voice} showWords />
+        </View>
+      )}
+      <NoteToolbar editor={editor} state={state} selection={selection} onPhoto={picker.add} onSpeak={voice.on ? voice.stop : voice.start} speaking={voice.on} onUse={() => setFormatted(true)} />
       <View style={{ height: insets.bottom, backgroundColor: color.bar }} />
     </KeyboardAvoidingView>
   );

@@ -29,7 +29,8 @@ export default async function PrivacyPage() {
       </section>
       <section>
         <h2>On your phone</h2>
-        <p>The app stays signed in with a key kept on your phone. It uses the camera and your photos only when you add a picture. Reminders are made on the phone itself. When you share a link to Curio, your phone opens that page to find its title.</p>
+        <p>The app stays signed in with a key kept on your phone. It uses the camera and your photos only when you add a picture, and the microphone only while you speak a note. Reminders are made on the phone itself. When you share a link to Curio, your phone opens that page to find its title.</p>
+        <p>When you speak a note, your phone or browser turns it into words, and the company that makes it, such as Google or Apple, may process the sound to do so. Curio only gets the words, never the sound.</p>
         <p>The website uses one cookie, to keep you signed in.</p>
       </section>
       <section>

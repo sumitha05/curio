@@ -4,7 +4,7 @@ import { Feather, type LucideIcon, Maximize, Minus, Plus, Rabbit, X } from "luci
 import Link from "next/link";
 import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { startConcept } from "@/app/actions";
+import { clearSamples, startConcept } from "@/app/actions";
 import { Badges } from "@/components/Badges";
 import { findable } from "@/lib/tags";
 import { Brain } from "@/components/Brain";
@@ -12,7 +12,7 @@ import { BRAIN, layoutGraph, NODE_HEIGHT, nodeWidth, randomTopic } from "@/lib/g
 import { mainTopics, withChosen } from "@/lib/in-view";
 import { adrift, BRAIN_LAYER, brainSurface, clarity, facing, lineBetween, lineLayer, type Pose, project, reachOf, REST, REST_TILT, topicLayer } from "@/lib/orbit";
 
-export type GraphConcept = { id: string; title: string; shortDescription: string; isMaster: boolean; exploreLater: boolean; status: string; tags: string[]; images: string[] };
+export type GraphConcept = { id: string; title: string; shortDescription: string; isMaster: boolean; exploreLater: boolean; status: string; tags: string[]; images: string[]; isSample: boolean };
 export type GraphRelationship = { id: string; source: string; target: string; type: string; explanation: string };
 
 type Camera = { x: number; y: number; zoom: number }; // x and y: how far the brain is from the middle of the area
@@ -251,6 +251,12 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
           )}
         </div>
         {main && <p className="text-sm text-muted">{`Showing the ${main.size} most connected of ${concepts.length} topics.`}</p>}
+        {concepts.some((c) => c.isSample) && (
+          <form action={clearSamples} className="flex items-center gap-1 text-sm text-soft">
+            These are examples, to show how Curio works.
+            <ClearButton />
+          </form>
+        )}
         <p className="ml-auto hidden text-xs text-muted md:block">
           {concepts.filter((c) => !c.exploreLater).length} concepts · {relationships.length} connections · dashed = not connected yet
         </p>
@@ -369,6 +375,15 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
         )}
       </div>
     </div>
+  );
+}
+
+function ClearButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className="min-h-11 cursor-pointer px-2 font-semibold text-accent">
+      Remove them
+    </button>
   );
 }
 

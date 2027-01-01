@@ -98,7 +98,7 @@ export type Insights = {
 export type Saved = { id: string; title: string; existed: boolean; noteId: string | null; exploreLater?: boolean; nextFromId: string | null; duplicate?: undefined };
 /** Nothing was saved yet: a topic of the same name exists, and it is unclear whether this belongs in it. */
 export type SameName = { duplicate: { id: string; title: string } };
-export type GraphNode = ConceptSummary & { exploreLater: boolean; images: string[]; x: number; y: number; z: number; width: number; height: number };
+export type GraphNode = ConceptSummary & { exploreLater: boolean; isSample?: boolean; images: string[]; x: number; y: number; z: number; width: number; height: number };
 export type Graph = {
   brain: { width: number; height: number; color?: string | null }; // centred on 0, 0
   concepts: GraphNode[];

@@ -1,6 +1,6 @@
 "use client";
 
-import { Link as LinkIcon, Tag, X } from "lucide-react";
+import { Link as LinkIcon, Mic, Tag, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { searchConcepts } from "@/app/actions";
 import { type ConceptMatch, ConceptPicker } from "@/components/ConceptPicker";
@@ -9,7 +9,10 @@ import { CreateForm } from "@/components/CreateForm";
 import { TagInput } from "@/components/TagInput";
 import { type Kind, TopicKind } from "@/components/TopicKind";
 import { TypeTag } from "@/components/TypeTag";
+import { VoiceBar } from "@/components/VoiceBar";
 import { siteOf, takeLink } from "@/lib/link";
+import { join, nameFrom } from "@/lib/spoken";
+import { useVoice } from "@/lib/voice";
 
 type Match = { id: string; title: string; shortDescription: string; isMaster: boolean; status: string };
 
@@ -39,6 +42,22 @@ export function CaptureForm({ exploring, knownTags }: { exploring?: ConceptMatch
       const found = await searchConcepts(value);
       if (request === latest.current) setMatches(found);
     }, 200);
+  }
+
+  // Spoken words go after what was already written. Without a name yet, the topic is called after the first of them.
+  const written = useRef("");
+  const voice = useVoice({
+    onWords: (words) => setNote(join(written.current, words)),
+    onEnd: (words, beforePause) => {
+      if (!words || title.trim() || existing) return;
+      const name = nameFrom(words, beforePause);
+      onTitleChange(name);
+      if (name.toLowerCase() === note.trim().replace(/[.!?]$/, "").toLowerCase()) setNote("");
+    },
+  });
+  function speak() {
+    written.current = note;
+    voice.start();
   }
 
   /** A link in the title or the note becomes the topic's source. */
@@ -119,9 +138,10 @@ export function CaptureForm({ exploring, knownTags }: { exploring?: ConceptMatch
           name="shortDescription"
           aria-label={existing ? "What’s new about it?" : "Note"}
           rows={3}
+          readOnly={voice.on}
           value={note}
           onChange={(event) => onText(event.target.value, note, setNote)}
-          placeholder={existing ? "What’s new about it? Add a note or paste a link" : "Add a note or paste a link"}
+          placeholder={voice.on ? "Listening…" : existing ? "What’s new about it? Add a note or paste a link" : "Add a note or paste a link"}
           className="block w-full resize-none bg-transparent px-4 py-3 text-sm outline-none placeholder:text-muted"
         />
         {link && (
@@ -134,13 +154,23 @@ export function CaptureForm({ exploring, knownTags }: { exploring?: ConceptMatch
             <input type="hidden" name="sourceUrl" value={link} />
           </div>
         )}
-        {!tagging && (
-          <button type="button" onClick={() => setTagging(true)} className="flex min-h-11 cursor-pointer items-center gap-2 px-4 pb-1 text-sm text-muted hover:text-accent">
-            <Tag aria-hidden="true" size={16} className="text-accent" />
-            Add tags
-          </button>
-        )}
+        <div className="flex">
+          {voice.available && !voice.on && (
+            <button type="button" onClick={speak} className="flex min-h-11 cursor-pointer items-center gap-2 px-4 pb-1 text-sm text-muted hover:text-accent">
+              <Mic aria-hidden="true" size={16} className="text-accent" />
+              Speak
+            </button>
+          )}
+          {!tagging && (
+            <button type="button" onClick={() => setTagging(true)} className="flex min-h-11 cursor-pointer items-center gap-2 px-4 pb-1 text-sm text-muted hover:text-accent">
+              <Tag aria-hidden="true" size={16} className="text-accent" />
+              Add tags
+            </button>
+          )}
+        </div>
       </div>
+      {voice.problem && <p role="alert" className="notice">{voice.problem}</p>}
+      {voice.on && <VoiceBar onStop={voice.stop} />}
 
       {tagging && <TagInput bare known={knownTags} />}
 
