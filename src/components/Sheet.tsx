@@ -9,11 +9,12 @@ type Props = { label: string; children: React.ReactNode };
 /** A bottom sheet on phones and a centred window on larger screens. Closing it goes back to the page underneath. */
 export function Sheet({ path, ...props }: Props & { path: string }) {
   // Next.js keeps the sheet's slot as it was when another page opens, so it hides itself.
-  return usePathname() === path ? <Dialog {...props} /> : null;
+  const router = useRouter();
+  return usePathname() === path ? <Dialog {...props} onClose={() => router.back()} /> : null;
 }
 
-function Dialog({ label, children }: Props) {
-  const router = useRouter();
+/** The sheet itself. It slides away before `onClose` is called, which has to take it off the page. */
+export function Dialog({ label, onClose, children }: Props & { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<number | null>(null);
   const closing = useRef(false);
@@ -27,7 +28,7 @@ function Dialog({ label, children }: Props) {
   }, []);
 
   function close() {
-    const typed = [...(ref.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=radio], [type=hidden]), input[name=sourceUrl], textarea") ?? [])].some((field) => field.value.trim());
+    const typed = ref.current?.querySelector("[data-unsaved]") || [...(ref.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input:not([type=radio], [type=hidden]), input[name=sourceUrl], textarea") ?? [])].some((field) => field.value.trim());
     if (typed && !confirm("Close without saving?")) return moveTo(0);
     // Slide away first, then go back.
     const dialog = ref.current;
@@ -35,7 +36,7 @@ function Dialog({ label, children }: Props) {
     closing.current = true;
     dialog.dataset.closing = "";
     dialog.style.translate = "";
-    Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished)).then(() => router.back());
+    Promise.allSettled(dialog.getAnimations().map((animation) => animation.finished)).then(onClose);
   }
 
   function moveTo(y: number) {

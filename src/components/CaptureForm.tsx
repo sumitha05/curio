@@ -1,7 +1,7 @@
 "use client";
 
-import { Link as LinkIcon, Mic, Tag, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { ImagePlus, Link as LinkIcon, Mic, Tag, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { searchConcepts } from "@/app/actions";
 import { type ConceptMatch, ConceptPicker } from "@/components/ConceptPicker";
 import { TypeBadge } from "@/components/Badges";
@@ -24,6 +24,15 @@ export function CaptureForm({ exploring, knownTags }: { exploring?: ConceptMatch
   const [link, setLink] = useState("");
   const [tagging, setTagging] = useState(false);
   const [kind, setKind] = useState<Kind>("child");
+  const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
+  const urls = useRef<string[]>([]);
+  useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
+  function addPhotos(files: File[]) {
+    const next = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    urls.current.push(...next.map(({ url }) => url));
+    setPhotos((old) => [...old, ...next]);
+  }
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(0);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -82,7 +91,7 @@ export function CaptureForm({ exploring, knownTags }: { exploring?: ConceptMatch
   }
 
   return (
-    <CreateForm aria-label="Quick Capture" className="flex flex-col gap-4">
+    <CreateForm photos={photos.map(({ file }) => file)} aria-label="Quick Capture" className="flex flex-col gap-4">
       {existing ? (
         <div className="flex flex-col gap-2">
           <span className="font-semibold">Adding to a concept you already have</span>
@@ -154,7 +163,36 @@ export function CaptureForm({ exploring, knownTags }: { exploring?: ConceptMatch
             <input type="hidden" name="sourceUrl" value={link} />
           </div>
         )}
-        <div className="flex">
+        {photos.length > 0 && (
+          <ul data-unsaved className="flex flex-wrap gap-2 px-4 pb-2">
+            {photos.map((photo, index) => (
+              <li key={photo.url} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo.url} alt={`Image ${index + 1}`} className="size-20 rounded-[14px] bg-panel object-cover" />
+                <button type="button" aria-label={`Remove image ${index + 1}`} onClick={() => setPhotos(photos.filter((other) => other !== photo))} className="absolute top-1 right-1 flex size-7 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white">
+                  <X aria-hidden="true" size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          aria-label="Images"
+          onChange={(event) => {
+            addPhotos([...(event.target.files ?? [])]);
+            event.target.value = "";
+          }}
+        />
+        <div className="flex flex-wrap">
+          <button type="button" onClick={() => picker.current?.click()} className="flex min-h-11 cursor-pointer items-center gap-2 px-4 pb-1 text-sm text-muted hover:text-accent">
+            <ImagePlus aria-hidden="true" size={16} className="text-accent" />
+            Add images
+          </button>
           {voice.available && !voice.on && (
             <button type="button" onClick={speak} className="flex min-h-11 cursor-pointer items-center gap-2 px-4 pb-1 text-sm text-muted hover:text-accent">
               <Mic aria-hidden="true" size={16} className="text-accent" />

@@ -103,15 +103,15 @@ export async function setProfilePhoto(userId: string, base64: string) {
   return true;
 }
 
-/** Someone's photo, for people who are signed in and not blocked. Its id is only known to those who were shown the person. */
-export async function getProfilePhoto(viewer: string, id: string): Promise<Buffer | null> {
+/** Someone's photo, for people who are signed in and not blocked, and for visitors when that person shares their brain. Its id is only known to those who were shown the person. */
+export async function getProfilePhoto(viewer: string | null, id: string): Promise<Buffer | null> {
   if (!isId(id)) return null;
   const db = await getDb();
   const [photo] = await db
     .select({ base64: sql<string>`encode(${profilePhotos.data}, 'base64')` })
     .from(profilePhotos)
     .innerJoin(users, eq(profilePhotos.userId, users.id))
-    .where(and(eq(profilePhotos.id, id), await notBlocked(viewer, users.id)));
+    .where(and(eq(profilePhotos.id, id), viewer ? await notBlocked(viewer, users.id) : await seesPerson(null)));
   return photo ? Buffer.from(photo.base64, "base64") : null;
 }
 

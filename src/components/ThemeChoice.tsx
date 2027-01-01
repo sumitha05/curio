@@ -19,5 +19,5 @@ function choose(scheme: Scheme) {
 export function ThemeChoice({ saved }: { saved: Scheme }) {
   // The page may have been loaded before the last change.
   const initial = typeof document === "undefined" ? saved : toScheme(document.documentElement.dataset.theme);
-  return <Segments name="scheme" label="Appearance" options={OPTIONS} initial={initial} onChange={choose} />;
+  return <Segments bare name="scheme" label="Appearance" options={OPTIONS} initial={initial} onChange={choose} />;
 }

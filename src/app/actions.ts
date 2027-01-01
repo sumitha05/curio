@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect, RedirectType } from "next/navigation";
 import { addImage, addNote, captureConcept, type ConceptEdit, connect, editConcept, editConnection, editNote, isId, removeConcept, removeConnection, removeImage, removeNote, searchTitles, startExploring } from "@/lib/concepts";
-import { recordRevision } from "@/lib/revision";
 import { addSamples, keepSamples as keepAll, removeSamples } from "@/lib/samples";
 import { requireUserId } from "@/lib/user";
 
@@ -41,12 +40,14 @@ export async function createConcept(form: FormData) {
 
   refresh();
   const flag = saved.existed ? "added" : "saved";
+  let href = saved.existed ? `/concepts/${saved.id}?added=1` : `/universe?added=${saved.id}`; // where something new flies into the brain
   if (text(form, "then") === "another") {
     const from = saved.nextFromId ? `&from=${saved.nextFromId}` : "";
-    redirect(`/capture?${flag}=${encodeURIComponent(saved.title)}&n=${Date.now()}${from}`, RedirectType.replace);
+    href = `/capture?${flag}=${encodeURIComponent(saved.title)}&n=${Date.now()}${from}`;
   }
-  if (saved.exploreLater) redirect("/discoveries#rabbit-holes", RedirectType.replace);
-  redirect(`/concepts/${saved.id}?${flag}=1`, RedirectType.replace);
+  // Its photos are still to come, so the form stays open until they are in.
+  if (text(form, "photos")) return { saved: { id: saved.id, noteId: saved.noteId ?? "", title: saved.title, href } };
+  redirect(href, RedirectType.replace);
 }
 
 /** Saves what changed on a topic's page. False when the topic is gone. */
@@ -83,12 +84,6 @@ export async function startConcept(id: string) {
   await startExploring(await requireUserId(), id);
   refresh();
   revalidatePath(`/concepts/${id}`);
-}
-
-export async function reviseConcept(id: string, form: FormData) {
-  const done = await recordRevision(await requireUserId(), id, text(form, "remembered") === "yes");
-  refresh();
-  redirect(done ? `/discoveries?revised=${encodeURIComponent(done.title)}&days=${done.days}` : "/discoveries");
 }
 
 export async function deleteConcept(id: string) {

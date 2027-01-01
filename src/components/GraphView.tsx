@@ -1,16 +1,19 @@
 "use client";
 
-import { Feather, type LucideIcon, Maximize, Minus, Plus, Rabbit, X } from "lucide-react";
+import { Feather, type LucideIcon, Maximize, Minus, Plus, Rabbit, Users, X } from "lucide-react";
 import Link from "next/link";
 import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { clearSamples, keepSamples, startConcept } from "@/app/actions";
+import { Avatar, type Shown } from "@/components/Avatar";
 import { Badges } from "@/components/Badges";
+import { NewDot } from "@/components/NewDot";
+import { RecapBanner, type RecapNews } from "@/components/RecapBanner";
 import { findable } from "@/lib/tags";
 import { Brain } from "@/components/Brain";
 import { BRAIN, layoutGraph, NODE_HEIGHT, nodeWidth, randomTopic } from "@/lib/graph";
 import { mainTopics, withChosen } from "@/lib/in-view";
-import { adrift, BRAIN_LAYER, brainSurface, clarity, facing, lineBetween, lineLayer, type Pose, project, reachOf, REST, REST_TILT, topicLayer } from "@/lib/orbit";
+import { adrift, BRAIN_LAYER, brainSurface, clarity, facing, lineBetween, lineLayer, type Place, type Pose, project, reachOf, REST, REST_TILT, topicLayer } from "@/lib/orbit";
 
 export type GraphConcept = { id: string; title: string; shortDescription: string; isMaster: boolean; exploreLater: boolean; status: string; tags: string[]; images: string[]; isSample: boolean };
 export type GraphRelationship = { id: string; source: string; target: string; type: string; explanation: string };
@@ -20,7 +23,31 @@ const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2.5;
 const LINE = 100; // each line is drawn this long, then stretched
 
-export function GraphView({ concepts, relationships }: { concepts: GraphConcept[]; relationships: GraphRelationship[] }) {
+/** A brain someone follows, with how many topics are new in it. */
+export type Planet = Shown & { name: string; fresh: number };
+const NOBODY: Planet[] = [];
+const ORBIT = 196; // how far out the brains someone follows circle
+const MOST_PLANETS = 8;
+const PLANET = 38;
+
+/** Evenly around the brain on a slanted path, so they pass in front of it and behind it as it turns. */
+const pathOf = (i: number, count: number): Place => {
+  const angle = (i / count) * Math.PI * 2 + 0.5;
+  return { x: Math.cos(angle) * ORBIT, y: Math.cos(angle) * 46 - 30, z: Math.sin(angle) * ORBIT };
+};
+
+type Props = {
+  concepts: GraphConcept[];
+  relationships: GraphRelationship[];
+  tint?: string | null; // the colour of the brain
+  orbit?: Planet[]; // brains that circle it like small planets
+  news?: RecapNews | null; // a recap to tell about
+  added?: string | null; // what was just saved: its dot flies into the brain, and then it opens
+  visiting?: string; // whose brain this is, by their handle, when it is someone else's
+};
+
+/** A brain with its topics around it, to move, zoom and turn. */
+export function GraphView({ concepts, relationships, tint, orbit = NOBODY, news, added, visiting }: Props) {
   const [selection, setSelection] = useState<{ id: string } | null>(null); // a new object each time, so choosing it again brings it back to the front
   const [query, setQuery] = useState("");
   const areaRef = useRef<HTMLElement>(null);
@@ -36,6 +63,7 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
     const main = mainTopics(concepts, relationships);
     return { all, main, reach: reachOf(main ? all.filter((c) => main.has(c.id)) : all, BRAIN) };
   }, [concepts, relationships]);
+  const planets = useMemo(() => orbit.slice(0, MOST_PLANETS).map((person, i, all) => ({ person, at: pathOf(i, all.length) })), [orbit]);
   const { topics, lines } = useMemo(() => {
     const shown = withChosen(main, selectedId, all, relationships);
     const topics = all.filter((c) => !shown || shown.has(c.id));
@@ -66,6 +94,14 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
         element.style.zIndex = String(active ? 99 : topicLayer(depth, reach.across));
         (element.firstElementChild as HTMLElement).style.opacity = String(active ? 1 : clarity(depth, reach.across));
       }
+      for (const { person, at } of planets) {
+        const element = parts.current.get(`planet-${person.handle}`);
+        if (!element) continue;
+        const { x, y, depth, scale } = project(at, next);
+        element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
+        element.style.zIndex = String(topicLayer(depth, ORBIT));
+        element.style.opacity = String(clarity(depth, ORBIT));
+      }
       for (const line of lines) {
         const element = parts.current.get(`line-${line.id}`);
         if (!element) continue;
@@ -77,7 +113,7 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
         if (label) label.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       }
     },
-    [topics, lines, reach, selectedId],
+    [topics, lines, planets, reach, selectedId],
   );
   useLayoutEffect(() => {
     const world = worldRef.current;
@@ -203,6 +239,21 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
     setQuery("");
   }
 
+  // Something was just saved: its dot flies into the brain, and then it opens.
+  const [landedId, setLandedId] = useState<string | null>(null);
+  const [landed, setLanded] = useState(0);
+  const arriving = added && added !== landedId && byId.has(added) ? added : null;
+  const opening = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(opening.current), []);
+  const land = useCallback(() => {
+    if (!arriving) return;
+    setLandedId(arriving);
+    setLanded((count) => count + 1);
+    window.history.replaceState(null, "", "/universe"); // so loading the page again doesn't repeat it
+    opening.current = setTimeout(() => setSelection({ id: arriving }), 500);
+  }, [arriving]);
+
+  const topicHref = (id: string) => (visiting ? `/u/${visiting}/${id}` : `/concepts/${id}`);
   const matches = query.trim()
     ? concepts.filter((c) => findable(c, query)).slice(0, 6)
     : [];
@@ -225,9 +276,9 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
     : [];
 
   return (
-    <div className="flex h-[calc(100dvh-var(--bottom-nav))] flex-col md:h-dvh">
-      <div className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-3 md:px-6 md:py-4">
-        <h1 className="display mr-3 text-[28px] leading-[34px]">Brain</h1>
+    <div className={`flex flex-col ${visiting ? "h-full" : "h-[calc(100dvh-var(--bottom-nav))] md:h-dvh"}`}>
+      {!visiting && <div className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-3 md:px-6 md:py-4">
+        <h1 className="display mr-3 text-[28px] leading-[34px] max-md:w-full">Brain</h1>
         <div className="relative min-w-52 flex-1 md:max-w-xs">
           <input
             type="search"
@@ -260,7 +311,11 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
         <p className="ml-auto hidden text-xs text-muted md:block">
           {concepts.filter((c) => !c.exploreLater).length} concepts · {relationships.length} connections · dashed = not connected yet
         </p>
-      </div>
+        <Link href="/people" transitionTypes={["nav-forward"]} aria-label="Visit other brains" title="Visit other brains" className="icon-button -order-1 max-md:absolute max-md:top-2 max-md:right-3 md:order-none md:-mx-2">
+          <Users aria-hidden="true" size={23} />
+        </Link>
+        {news && <RecapBanner news={news} />}
+      </div>}
 
       <div className="relative flex min-h-0 flex-1 flex-col overflow-clip md:flex-row">
         <section
@@ -276,11 +331,11 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
             dragged.current = false;
             event.stopPropagation(); // the end of a drag, not a press
           }}
-          onClick={(event) => !(event.target as Element).closest("button") && setSelection(null)}
+          onClick={(event) => !(event.target as Element).closest("button, a") && setSelection(null)}
         >
           <div ref={worldRef} className="absolute top-1/2 left-1/2 size-0" style={{ visibility: "hidden" }}>
             <div className="absolute" style={{ left: -BRAIN.width / 2, top: -BRAIN.height / 2, zIndex: BRAIN_LAYER }}>
-              <Brain {...BRAIN} onTap={openRandom} onTurn={place} facing={chosen} />
+              <Brain {...BRAIN} tint={tint} landed={landed} onTap={openRandom} onTurn={place} facing={chosen} />
             </div>
             {lines.map((line) => {
               const active = selectedId !== null && line.ends.includes(selectedId);
@@ -293,6 +348,11 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
                   {line.type}
                 </span>
               ))}
+            {planets.map(({ person }) => (
+              <Link key={person.handle} href={`/u/${person.handle}`} transitionTypes={["nav-forward"]} draggable={false} data-part={`planet-${person.handle}`} aria-label={`${person.name}’s brain, in your orbit${person.fresh ? `, ${person.fresh} new` : ""}`} title={person.name} className={`absolute top-0 left-0 rounded-full bg-bg ${person.fresh ? "shadow-[0_0_18px_4px_color-mix(in_srgb,var(--accent)_69%,transparent)]" : ""}`}>
+                <Avatar person={person} size={PLANET} />
+              </Link>
+            ))}
             {topics.map((topic) => {
               const active = topic.id === selectedId;
               const personal = topic.status === "personal";
@@ -308,6 +368,7 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
               );
             })}
           </div>
+          {arriving && <NewDot key={arriving} onLand={land} />}
           <div className="absolute right-4 bottom-4 flex flex-col overflow-hidden rounded-[14px] bg-panel text-accent max-md:hidden">
             <MapButton label="Zoom in" Icon={Plus} onClick={() => zoomButton(1.25)} />
             <MapButton label="Zoom out" Icon={Minus} onClick={() => zoomButton(0.8)} />
@@ -324,8 +385,8 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
                   <X aria-hidden="true" size={22} />
                 </button>
               </div>
-              <p className="text-soft">{selected.shortDescription || "Quick capture · no description yet"}</p>
-              <Badges status={selected.status} tags={selected.tags} linked />
+              <p className="text-soft">{selected.shortDescription || "No description yet"}</p>
+              <Badges status={selected.status} tags={selected.tags} linked={!visiting} />
             </div>
             {selected.images.length > 0 && (
               <div className="-mx-5 flex flex-none gap-2.5 overflow-x-auto px-5 md:-mx-6 md:px-6">
@@ -358,7 +419,7 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
               </div>
             )}
             <div className="mt-auto flex gap-2 pt-2">
-              {selected.exploreLater ? (
+              {visiting ? null : selected.exploreLater ? (
                 <form action={startConcept.bind(null, selected.id)} className="flex flex-1">
                   <StartButton />
                 </form>
@@ -367,8 +428,8 @@ export function GraphView({ concepts, relationships }: { concepts: GraphConcept[
                   Connect
                 </Link>
               )}
-              <Link href={`/concepts/${selected.id}`} transitionTypes={["nav-forward"]} className="btn btn-secondary flex-1 !px-3 whitespace-nowrap">
-                Open full note
+              <Link href={topicHref(selected.id)} transitionTypes={["nav-forward"]} className="btn btn-secondary flex-1 !px-3 whitespace-nowrap">
+                {visiting ? "Open topic" : "Open full note"}
               </Link>
             </div>
           </aside>

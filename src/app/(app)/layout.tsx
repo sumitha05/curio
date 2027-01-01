@@ -1,14 +1,18 @@
 import { BottomNav, Sidebar } from "@/components/Nav";
-import { requireUserId } from "@/lib/user";
+import { Zone } from "@/components/Zone";
+import { getUserId } from "@/lib/user";
 
+/** The frame around every page of Curio. Shared brains (/u) also open without signing in, and then have a frame of their own.
+ * All other pages ask for a sign-in themselves. */
 export default async function AppLayout({ children, sheet }: LayoutProps<"/"> & { sheet: React.ReactNode }) {
-  await requireUserId();
+  if (!(await getUserId())) return children;
   return (
     <div className="flex min-h-dvh">
       <Sidebar />
       <main className="min-w-0 flex-1 pb-(--bottom-nav) md:pb-0">{children}</main>
       <BottomNav />
       {sheet}
+      <Zone />
     </div>
   );
 }

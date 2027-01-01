@@ -5,7 +5,7 @@ import { Logo } from "@/components/Logo";
 import { authConfigured, getUserId } from "@/lib/user";
 
 export default async function SignInPage({ searchParams }: PageProps<"/signin">) {
-  if (await getUserId()) redirect("/concepts");
+  if (await getUserId()) redirect("/universe");
   const { error } = await searchParams;
   return (
     <div className="flex min-h-dvh items-center justify-center p-7">
@@ -27,7 +27,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
                 key={method.id}
                 action={async () => {
                   "use server";
-                  await signIn(method.id, { redirectTo: "/concepts" });
+                  await signIn(method.id, { redirectTo: "/universe" });
                 }}
               >
                 <button type="submit" className={`btn w-full ${index === 0 ? "btn-primary" : "btn-outline"}`}>

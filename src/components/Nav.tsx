@@ -21,12 +21,15 @@ const SIDE = 16;
 const activeWidth = (index: number) => SIDE * 2 + ICON + LABEL_GAP + items[index].labelWidth - items[index].iconSpace;
 const restWidth = (active: number) => `(100% - ${activeWidth(active)}px) / ${items.length - 1}`;
 
+/** Pages that belong to a tab without being one. */
+const HOME: Record<string, string> = { people: "universe", u: "universe", revise: "discoveries", activity: "profile", insights: "profile", recaps: "profile", settings: "profile", support: "profile" };
+
 /** Which tab is lit. It changes as soon as a tab is pressed, without waiting for the page to load. */
 function useTabs() {
   // The layout’s own segment, so the tab stays lit while Quick Capture is open over it.
   const segment = useSelectedLayoutSegment();
   const [pressed, setPressed] = useState<{ from: string | null; index: number } | null>(null);
-  const current = items.findIndex((item) => item.href === `/${segment}`);
+  const current = items.findIndex((item) => item.href === `/${HOME[segment ?? ""] ?? segment}`);
   const active = pressed && pressed.from === segment ? pressed.index : current;
   const link = (index: number) => ({
     href: items[index].href,
@@ -41,7 +44,7 @@ export function Sidebar() {
   const { active, link } = useTabs();
   return (
     <nav aria-label="Main" className="hidden w-60 flex-none flex-col gap-6 bg-panel px-4 py-6 [view-transition-name:sidebar] md:sticky md:top-0 md:flex md:h-dvh">
-      <Link {...link(2)} aria-current={undefined} className="display flex items-center gap-3 px-2 text-[25px]">
+      <Link {...link(0)} aria-current={undefined} className="display flex items-center gap-3 px-2 text-[25px]">
         <Logo className="h-7" />
         Curio
       </Link>

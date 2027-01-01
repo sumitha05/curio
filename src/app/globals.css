@@ -127,6 +127,24 @@ body {
   .eyebrow {
     @apply text-xs font-semibold tracking-[0.08em] text-muted uppercase;
   }
+  /* The name of a part of a page. */
+  .heading {
+    @apply font-display text-[26px] leading-[32px] font-normal tracking-[0.03em] text-ink;
+  }
+  /* A line in a list that opens something. */
+  .row {
+    @apply flex min-h-15 w-full cursor-pointer items-center gap-4 rounded-[14px] text-left hover:opacity-75;
+  }
+  .icon-button {
+    @apply flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-accent hover:bg-raised disabled:cursor-default disabled:opacity-50;
+  }
+  .btn:disabled {
+    @apply cursor-default opacity-50;
+  }
+  /* Something to write in that looks like the text it becomes. It grows with what is written. */
+  .plain {
+    @apply block w-full resize-none overflow-hidden rounded-[10px] bg-transparent outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-bg;
+  }
   /* A note, both while reading and writing. */
   .rich {
     @apply flex flex-col gap-1.5 text-sm leading-6 break-words;

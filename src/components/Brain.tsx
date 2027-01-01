@@ -2,12 +2,15 @@
 
 import { type PointerEvent, useEffect, useRef } from "react";
 import { type Brain3D, createBrain } from "@/lib/brain-3d";
+import { isHex, shine } from "@/lib/color";
 import type { Pose } from "@/lib/orbit";
 
 /** The brain at the centre of the Brain page. It turns by itself or by dragging, and tapping one of its dots calls `onTap`.
  * `onTurn` hears of every move, so the topics can turn with it. While `facing` something it holds still.
+ * `tint` is a colour someone picked for it, and `night` is a dark page it is on in both themes.
+ * It lights up when `landed` changes, which is when something new reaches it.
  * The app shows the same one (mobile/src/components/Brain.tsx). */
-export function Brain({ width, height, onTap, onTurn, facing, label = "Open a random Master topic" }: { width: number; height: number; onTap: () => void; onTurn: (pose: Pose) => void; facing: { angle: number } | null; label?: string }) {
+export function Brain({ width, height, onTap, onTurn, facing, tint, night, landed = 0, label = "Open a random Master topic" }: { tint?: string | null; night?: string; landed?: number; width: number; height: number; onTap: () => void; onTurn: (pose: Pose) => void; facing: { angle: number } | null; label?: string }) {
   // Turned far enough, the brain is as high as it is wide. It is drawn past its place then, so nothing is cut off.
   const drawn = Math.max(height, Math.ceil(width * 1.02));
   const over = (drawn - height) / 2;
@@ -17,6 +20,8 @@ export function Brain({ width, height, onTap, onTurn, facing, label = "Open a ra
   const press = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
   const wasDragged = useRef(false);
   const latest = useRef({ onTurn, facing });
+  const recolorRef = useRef(() => {});
+  const look = useRef({ tint, night });
 
   useEffect(() => {
     latest.current = { onTurn, facing };
@@ -28,9 +33,12 @@ export function Brain({ width, height, onTap, onTurn, facing, label = "Open a ra
     const brain = createBrain(gl);
     const readColors = () => {
       const style = getComputedStyle(document.documentElement);
-      const dark = style.colorScheme === "dark";
+      const { tint, night } = look.current;
+      const dark = night !== undefined || style.colorScheme === "dark";
       const color = (name: string) => style.getPropertyValue(name).trim();
-      return { page: color("--bg"), dots: color(dark ? "--on-fill" : "--fill"), glow: color("--accent"), dark };
+      const page = night ?? color("--bg");
+      if (tint && isHex(tint)) return { page, dots: tint, dark, ...shine(tint, page) };
+      return { page, dots: color(dark ? "--on-fill" : "--fill"), glow: night ? "#a3b4ff" : color("--accent"), dark };
     };
     let colors = readColors();
     const moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -53,6 +61,7 @@ export function Brain({ width, height, onTap, onTurn, facing, label = "Open a ra
       colors = readColors();
       wake();
     };
+    recolorRef.current = recolor;
     const theme = new MutationObserver(recolor);
     const device = matchMedia("(prefers-color-scheme: dark)");
     device.addEventListener("change", recolor);
@@ -64,6 +73,17 @@ export function Brain({ width, height, onTap, onTurn, facing, label = "Open a ra
       brainRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    look.current = { tint, night };
+    recolorRef.current();
+  }, [tint, night]);
+
+  useEffect(() => {
+    if (!landed) return;
+    brainRef.current?.touch(0.5, 0.42);
+    wakeRef.current();
+  }, [landed]);
 
   useEffect(() => {
     if (facing) brainRef.current?.face(facing.angle, matchMedia("(prefers-reduced-motion: reduce)").matches);

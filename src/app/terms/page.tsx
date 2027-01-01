@@ -15,7 +15,7 @@ export default async function TermsPage() {
       </section>
       <section>
         <h2>Be kind</h2>
-        <p>Don’t use Curio to hurt, threaten or mislead people, to send spam, or for anything illegal. Don’t try to break it or get into someone else’s account. You can report and block people in the app. Things that break these rules can be removed, and so can accounts.</p>
+        <p>Don’t use Curio to hurt, threaten or mislead people, to send spam, or for anything illegal. Don’t try to break it or get into someone else’s account. You can report and block people. Things that break these rules can be removed, and so can accounts.</p>
       </section>
       <section>
         <h2>No promises</h2>

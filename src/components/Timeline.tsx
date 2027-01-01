@@ -1,12 +1,14 @@
 "use client";
 
-import { ImagePlus, Mic, Pencil, Plus, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { ImagePlus, Mic, Pencil, Plus, Share2, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { deleteImage, deleteNote, saveNote, uploadImage } from "@/app/actions";
 import { RichEditor, ToolButton, useRichEditor } from "@/components/RichEditor";
 import { VoiceBar } from "@/components/VoiceBar";
 import { byDay, timeLabel } from "@/lib/dates";
 import { toJpeg } from "@/lib/shrink-image";
+import { useInBrowser } from "@/lib/use-in-browser";
 import { useVoice } from "@/lib/voice";
 
 export type Entry = { id: string; at: string; html: string; images: string[] };
@@ -18,12 +20,8 @@ const ERRORS: Record<string, string> = {
   "not-found": "This topic no longer exists.",
 };
 
-const never = () => () => {};
-/** Days and times depend on where the reader is, so they are left to their browser. */
-const useInBrowser = () => useSyncExternalStore(never, () => true, () => false);
-
-/** What was written about a topic, day by day. Without `conceptId` it is only for reading. */
-export function Timeline({ conceptId, title, entries }: { conceptId?: string; title: string; entries: Entry[] }) {
+/** What was written about a topic, day by day. Without `conceptId` it is only for reading. `cards` is where a note, by its id, can be made into a picture to share. */
+export function Timeline({ conceptId, title, entries, cards }: { conceptId?: string; title: string; entries: Entry[]; cards?: string }) {
   const inBrowser = useInBrowser();
   const [editing, setEditing] = useState<string | null>(null); // an entry's id, or "new"
   if (!inBrowser) return <div className="min-h-40" />;
@@ -45,7 +43,7 @@ export function Timeline({ conceptId, title, entries }: { conceptId?: string; ti
             {entries.map((entry) => (
               <li key={entry.id} className="relative border-l border-line pb-5 pl-5 last:pb-1">
                 <span aria-hidden="true" className="absolute top-1.5 -left-[4.5px] size-2 rounded-full bg-accent" />
-                {conceptId && editing === entry.id ? <Composer conceptId={conceptId} entry={entry} onClose={close} /> : <Note entry={entry} title={title} conceptId={conceptId} onEdit={() => setEditing(entry.id)} />}
+                {conceptId && editing === entry.id ? <Composer conceptId={conceptId} entry={entry} onClose={close} /> : <Note entry={entry} title={title} conceptId={conceptId} cards={cards} onEdit={() => setEditing(entry.id)} />}
               </li>
             ))}
           </ol>
@@ -55,7 +53,7 @@ export function Timeline({ conceptId, title, entries }: { conceptId?: string; ti
   );
 }
 
-function Note({ entry, title, conceptId, onEdit }: { entry: Entry; title: string; conceptId?: string; onEdit: () => void }) {
+function Note({ entry, title, conceptId, cards, onEdit }: { entry: Entry; title: string; conceptId?: string; cards?: string; onEdit: () => void }) {
   const [busy, start] = useTransition();
   return (
     <article className={`group flex flex-col gap-2.5 ${busy ? "opacity-50" : ""}`}>
@@ -63,6 +61,11 @@ function Note({ entry, title, conceptId, onEdit }: { entry: Entry; title: string
         <time dateTime={entry.at} className="flex-1 text-xs text-muted">
           {timeLabel(entry.at)}
         </time>
+        {cards && (
+          <Link href={`${cards}/${entry.id}`} transitionTypes={["nav-forward"]} aria-label="Share note" title="Share" className="-my-2 flex size-9 items-center justify-center rounded-full text-muted hover:bg-raised hover:text-accent">
+            <Share2 aria-hidden="true" size={15} />
+          </Link>
+        )}
         {conceptId && (
           <span className="-my-2 flex">
             <button type="button" aria-label="Edit note" onClick={onEdit} className="flex size-9 cursor-pointer items-center justify-center rounded-full text-muted hover:bg-raised hover:text-accent">

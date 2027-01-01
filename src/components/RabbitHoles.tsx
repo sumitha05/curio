@@ -1,54 +1,48 @@
+"use client";
+
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { useTransition } from "react";
 import { startConcept } from "@/app/actions";
+import { Cover } from "@/components/Cover";
 import type { getRabbitHoles } from "@/lib/concepts";
 import { siteOf } from "@/lib/link";
 
 type Hole = Awaited<ReturnType<typeof getRabbitHoles>>[number];
-const FIRST = 4; // the rest open on request, so the Master topics stay close
 
-/** What was saved to explore later. */
+/** What was saved to explore later, to swipe through. */
 export function RabbitHoles({ holes }: { holes: Hole[] }) {
-  const rest = holes.slice(FIRST);
   return (
-    <section id="rabbit-holes" aria-label="Rabbit Holes" className="card flex max-w-3xl scroll-mt-6 flex-col gap-1 p-5">
-      <h2 className="display text-[26px] leading-[32px]">Rabbit Holes</h2>
+    <section id="rabbit-holes" aria-label="Rabbit Holes" className="flex scroll-mt-6 flex-col gap-2">
+      <h2 className="heading">Rabbit Holes</h2>
       {holes.length === 0 ? (
-        <p className="text-muted">Nothing waiting. To keep something for later, choose “Explore later” in Quick Capture.</p>
+        <p className="text-[15px] text-muted">Nothing waiting. To keep something for later, press + and choose “Explore later”.</p>
       ) : (
-        <>
-          <p className="text-muted">Saved to explore later.</p>
-          <Holes holes={holes.slice(0, FIRST)} />
-          {rest.length > 0 && (
-            <details className="group">
-              <summary className="flex min-h-11 cursor-pointer items-center text-accent group-open:hidden">Show {rest.length} more</summary>
-              <Holes holes={rest} />
-            </details>
-          )}
-        </>
+        <ul className="-mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 md:-mx-8 md:scroll-px-8 md:px-8">
+          {holes.map((hole) => (
+            <HoleCard key={hole.id} hole={hole} />
+          ))}
+        </ul>
       )}
     </section>
   );
 }
 
-function Holes({ holes }: { holes: Hole[] }) {
+function HoleCard({ hole }: { hole: Hole }) {
+  const [busy, start] = useTransition();
+  const about = hole.from ? `From ${hole.from}` : hole.url ? siteOf(hole.url) : hole.shortDescription;
   return (
-    <ul className="flex flex-col">
-      {holes.map((hole) => {
-        const about = [hole.from && `From ${hole.from}`, hole.url && siteOf(hole.url)].filter(Boolean).join(" · ") || hole.shortDescription;
-        return (
-          <li key={hole.id} className="flex min-h-16 items-center gap-3 py-2">
-            <Link href={`/concepts/${hole.id}`} transitionTypes={["nav-forward"]} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center hover:underline">
-              <span className="font-semibold">{hole.title}</span>
-              {about && <span className="truncate text-[13px] text-muted">{about}</span>}
-            </Link>
-            <form action={startConcept.bind(null, hole.id)}>
-              <button type="submit" aria-label={`Start exploring ${hole.title}`} className="btn btn-secondary !px-4 whitespace-nowrap">
-                Start exploring
-              </button>
-            </form>
-          </li>
-        );
-      })}
-    </ul>
+    <li className={`relative h-[214px] w-[168px] flex-none snap-start overflow-hidden rounded-[24px] bg-panel transition-opacity ${busy ? "opacity-60" : ""}`}>
+      <Link href={`/concepts/${hole.id}`} transitionTypes={["nav-forward"]} className="flex h-full flex-col hover:opacity-85">
+        <Cover topic={{ ...hole, isMaster: false, exploreLater: true }} gap={8} className="h-[118px] flex-none" />
+        <span className="mt-auto flex flex-col p-3.5 pr-14">
+          <span className={`line-clamp-2 font-display tracking-[0.03em] break-words ${hole.title.split(" ").some((word) => word.length > 10) ? "text-[18px] leading-[21px]" : "text-[22px] leading-[25px]"}`}>{hole.title}</span>
+          {about && <span className="truncate text-xs text-muted">{about}</span>}
+        </span>
+      </Link>
+      <button type="button" aria-label={`Start exploring ${hole.title}`} title="Start exploring" disabled={busy} onClick={() => start(() => startConcept(hole.id))} className="absolute right-2.5 bottom-3 flex size-[42px] cursor-pointer items-center justify-center rounded-full bg-fill text-on-fill hover:opacity-90">
+        <ArrowRight aria-hidden="true" size={20} />
+      </button>
+    </li>
   );
 }

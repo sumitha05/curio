@@ -31,11 +31,11 @@ export default async function PrivacyPage() {
         <h2>On your phone</h2>
         <p>The app stays signed in with a key kept on your phone. It also keeps a copy of your topics and notes there, so they open without internet, and removes it when you sign out. It uses the camera and your photos only when you add a picture, and the microphone only while you speak a note. Reminders are made on the phone itself. When you share a link to Curio, your phone opens that page to find its title.</p>
         <p>When you speak a note, your phone or browser turns it into words, and the company that makes it, such as Google or Apple, may process the sound to do so. Curio only gets the words, never the sound.</p>
-        <p>The website uses one cookie, to keep you signed in.</p>
+        <p>The website uses a few cookies: to keep you signed in, and to remember whether you like it light or dark, your time zone and which recaps you opened.</p>
       </section>
       <section>
         <h2>Deleting it</h2>
-        <p>You can change or delete anything you added. To delete everything, open Settings in the app and choose “Delete account”. It is removed from Curio right away, and from backups after a short while. If someone reported something you wrote, a copy of that text stays with the report.</p>
+        <p>You can change or delete anything you added. To delete everything, open Settings, in the app or on the website, and choose “Delete account”. It is removed from Curio right away, and from backups after a short while. If someone reported something you wrote, a copy of that text stays with the report.</p>
       </section>
       <section>
         <h2>Age, changes and questions</h2>
