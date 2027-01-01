@@ -1,6 +1,9 @@
 # The phone app is built with Expo, not Vercel.
 /mobile
 
+# Pictures and notes for GitHub.
+/docs
+
 # Local only
 /.local-db
 .env*

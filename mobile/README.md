@@ -31,7 +31,7 @@ The app talks to the live site. To use another server, set `EXPO_PUBLIC_SITE_URL
    and writes `src/app-release.json` for the website.
 3. Commit and push. Once the site is live, phones show the update the next time Curio opens.
 
-Releases are signed with Curio's own key, kept outside the project in `~/Documents/Curio signing key`. Keep a backup:
+Releases are signed with Curio's own key, kept outside the project. Keep a backup:
 without it, installed apps can't be updated.
 
 The app installs its own updates, which Google Play does not allow. Before publishing there, remove `src/lib/update.tsx`,

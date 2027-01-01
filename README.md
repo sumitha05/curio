@@ -1,39 +1,79 @@
 # Curio
 
-Personal knowledge graph: capture concepts, connect them, and keep the journey that led to them.
-Next.js (App Router) · Tailwind · Drizzle ORM · Postgres (Neon) · Auth.js (Google and GitHub sign-in).
+**A map of everything you're curious about.**
 
-## Run it locally
+You read about black holes, which leads to pulsars, which leads to how Polynesian sailors crossed an ocean by the stars. A week later you remember one fact and none of the path. Curio keeps the path: every topic you explore becomes a point around a 3D brain, joined to what led you there.
 
-```bash
-npm install
-npm run dev
+It's an Android app and a website, free to use.
+
+**[Open the website](https://curio-ashen-sigma.vercel.app)** or **[download the Android app](https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.7.0-JEuU18XMJ54CDNfJXwwgXDLarLUYnG.apk)** (it offers newer versions by itself)
+
+<p align="center">
+  <img src="docs/screenshots/brain.gif" width="360" alt="A brain made of dots turns slowly, with topics such as Octopus minds and Silk Road connected around it">
+</p>
+
+## What you can do with it
+
+**Catch a thought in seconds.** Type it, paste a link, add a photo, or share a page to Curio from another app. Say what you were exploring when it came up, and it's connected.
+
+**See how your interests fit together.** The brain turns as you drag it. Tap a topic to bring it to the front with everything it's connected to.
+
+**Follow your trails.** Curios lists your main topics and what each one led to. Things you want to look into later wait in Rabbit Holes.
+
+<p align="center">
+  <img src="docs/screenshots/brain.png" width="240" alt="The Brain page, with topics around a 3D brain">
+  <img src="docs/screenshots/curios.png" width="240" alt="The Curios page, with Rabbit Holes and trails">
+  <img src="docs/screenshots/topic.png" width="240" alt="A topic about black holes, with tags and dated notes">
+</p>
+
+**Remember what you found.** Once you have ten main topics, Curio suggests one to revise, and waits longer each time you remember it.
+
+**Look back.** Monthly and yearly recaps show what you explored. Insights show what you keep returning to and what holds your brain together.
+
+<p align="center">
+  <img src="docs/screenshots/recap.png" width="240" alt="The opening page of a 2026 recap">
+  <img src="docs/screenshots/insights.png" width="240" alt="Insights, with the most used tags and most connected topics">
+  <img src="docs/screenshots/share.png" width="240" alt="A note about black holes as a picture to share">
+</p>
+
+**Visit other brains.** Your brain is private until you choose to share it. Then others can look around, follow you, like topics and comment. Any single topic can stay "Only me".
+
+<p align="center">
+  <img src="docs/screenshots/visit.png" width="240" alt="Someone else's brain, in green">
+  <img src="docs/screenshots/profile.png" width="240" alt="A profile with topics, followers and likes">
+  <img src="docs/screenshots/brain-light.png" width="240" alt="The Brain page in the light theme">
+</p>
+
+<sub>The people and topics in these pictures are made up.</sub>
+
+## How it's built
+
+| | |
+|---|---|
+| **Website and API** | Next.js 16, React 19, Tailwind CSS 4, hosted on Vercel |
+| **Android app** | Expo 58, React Native, Reanimated |
+| **Data** | Postgres on Neon, with Drizzle ORM |
+| **Sign-in** | Google and GitHub, with Auth.js |
+
+Some parts that were interesting to make:
+
+- **The brain** is thousands of dots on a 3D shape, drawn directly with WebGL. The website and the app share [the same code](src/lib/brain-3d.ts).
+- **The layout** places topics in 3D so that none cover each other from the front, and keeps them tidy as the brain turns. The same brain always gives [the same layout](src/lib/graph.ts).
+- **Staying smooth** with hundreds of topics: Curio shows [the most connected ones](src/lib/in-view.ts), and brings in the rest when you search for them.
+- **Privacy** has one door: [a single file](src/lib/people.ts) reads other people's things, so the rules about what is shown are all in one place.
+- **The pictures made of dots** are [worked out from a topic's name](mobile/src/lib/halftone.ts), so each one keeps its own.
+
+## Find your way around
+
+```
+src/           the website, and the API the app uses
+mobile/        the Android app
+drizzle/       database changes, in order
+docs/          notes for running and deploying it
 ```
 
-Open http://localhost:3000. With no `.env.local`, the app uses a local database in `./.local-db`
-and a built-in dev user, so nothing else needs setting up.
+To run it, see [the development notes](docs/development.md). It starts with a local database and a test user, so there is nothing to set up.
 
-## Going online
+## Using this code
 
-Hosted on Vercel, with a Neon Postgres database. Set these in the Vercel project (see `.env.example`):
-
-1. `DATABASE_URL`: added automatically when Neon is connected from Vercel's Storage tab.
-2. `AUTH_SECRET`, plus the keys for at least one sign-in method:
-   - `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`: a GitHub OAuth app, callback URL `<your site>/api/auth/callback/github`.
-   - `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`: a Google OAuth web client, redirect URI `<your site>/api/auth/callback/google`.
-3. `ALLOWED_EMAILS`: `*` lets everyone sign in, or give a comma-separated list of emails. If it is empty, nobody can.
-4. Optional: `SUPPORT_URL`, `SOURCE_URL` and `CONTACT_EMAIL`, which the app, the privacy page and the terms show.
-
-Each production deploy runs new database migrations before building (`vercel-build` in `package.json`).
-
-After changing `src/db/schema.ts`, run `npm run db:generate` to create a migration.
-
-## Status
-
-- Milestone 1 (done): app shell, sign-in, database, concept create / edit / delete, search, Quick Capture with a source link.
-- Milestone 2 (done): connect concepts with named relationships (edit, remove, custom types) and the Brain graph (`/universe`) with automatic layout, search and focus, and a detail panel.
-- Milestone 3 (in progress): Master and Child topics, and Curios (`/discoveries`) listing what each Master topic led to. From 10 Master topics on, Curio suggests one to revise (`src/lib/revision.ts`), and the app reminds you with a notification. Topics saved with “Explore later” wait in Rabbit Holes, on the same page, until they are started. What is written about a topic is kept as dated notes with images (`notes`), as a small kind of HTML that both editors share (`src/lib/rich-text.ts`). A topic can have tags and a type (Verified, Proposed or Personal view), and its page saves changes by itself (`src/lib/use-auto-save.ts`).
-- Milestone 4 (in progress): the Android app, built with Expo in `mobile/`. iOS comes later from the same code.
-- Milestone 5 (in progress): people. Profiles, visiting and following brains, comments, likes, blocking and reporting (`src/lib/people.ts` is the only place that reads another person's things), note cards, and monthly and yearly recaps (`src/lib/recap.ts`). The public feed, Synapse, is on hold: its code is here, and a switch on each side hides it (`src/lib/features.ts`, `mobile/src/lib/features.ts`).
-
-The whole data model from the brief is already in `src/db/schema.ts`.
+The code is here to show how Curio is made. It isn't open source: please read it and learn from it, but don't copy, change or publish it without asking. See [LICENSE](LICENSE).
