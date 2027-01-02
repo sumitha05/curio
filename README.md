@@ -6,7 +6,7 @@ You read about black holes, which leads to pulsars, which leads to how Polynesia
 
 It's an Android app and a website, free to use.
 
-**[Open the website](https://curio-ashen-sigma.vercel.app)** or **[download the Android app](https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.9.0-whz1vorDndXyls2YtziPOOoqNaSdvi.apk)** (it offers newer versions by itself)
+**[Open the website](https://curio-ashen-sigma.vercel.app)** or **[download the Android app](https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.10.0-kkBvaPaICXkVfdldALH2rBuWf9EqZl.apk)** (it offers newer versions by itself)
 
 <p align="center">
   <img src="docs/screenshots/brain.gif" width="360" alt="A brain made of dots turns slowly, with topics such as Octopus minds and Silk Road connected around it">

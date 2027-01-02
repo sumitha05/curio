@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "version": "0.9.0",
-  "notes": "Curio now works without internet. Read your topics, and add notes and photos, and they’re sent when you’re back online.",
-  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.9.0-whz1vorDndXyls2YtziPOOoqNaSdvi.apk",
-  "size": 38980821
+  "versionCode": 15,
+  "version": "0.10.0",
+  "notes": "A warmer start for new people, and topics that are easier to begin with. The two example Rabbit Holes now have their own card, to keep or clear.",
+  "url": "https://vffn02qpgr5w1zvu.public.blob.vercel-storage.com/android/Curio-0.10.0-kkBvaPaICXkVfdldALH2rBuWf9EqZl.apk",
+  "size": 39005761
 }
