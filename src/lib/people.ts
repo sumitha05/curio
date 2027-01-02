@@ -59,6 +59,14 @@ export async function getMe(userId: string) {
   return { email: me.email, handle: me.handle, name: me.name, bio: me.bio, avatar: me.avatar, isPublic: me.isPublic, pro: true, brainColor: me.brainColor, likes: liked.total, followers: followed.total, unseen: activity.filter((one) => one.isNew).length };
 }
 
+/** What is wrong with a username, or null when someone can have it. `userId` is null for someone who didn’t sign in yet. */
+export async function checkHandle(userId: string | null, handle: string): Promise<"handle" | "handle-taken" | null> {
+  if (!HANDLE.test(handle) || RESERVED.includes(handle)) return "handle";
+  const db = await getDb();
+  const [taken] = await db.select({ id: users.id }).from(users).where(and(eq(users.handle, handle), userId ? ne(users.id, userId) : undefined));
+  return taken ? "handle-taken" : null;
+}
+
 export type ProfileError = "name" | "handle" | "handle-taken";
 export type ProfileEdit = { name?: string; handle?: string; bio?: string; avatar?: string; isPublic?: boolean; brainColor?: string };
 
@@ -68,15 +76,12 @@ export async function editMe(userId: string, edit: ProfileEdit): Promise<Profile
   const name = edit.name?.replace(/\s+/g, " ").trim().slice(0, 50);
   const handle = edit.handle?.replace(/^@/, "").toLowerCase();
   if (name === "") return "name";
-  if (handle !== undefined && (!HANDLE.test(handle) || RESERVED.includes(handle))) return "handle";
+  const wrong = handle === undefined ? null : await checkHandle(userId, handle);
+  if (wrong) return wrong;
   if (edit.isPublic && !(name ?? me.name)) return "name";
   if (edit.isPublic && !(handle ?? me.handle)) return "handle";
   const color = edit.brainColor?.toLowerCase();
   const brainColor = color === undefined ? undefined : isColor(color) ? color : null;
-  if (handle && handle !== me.handle) {
-    const [taken] = await db.select({ id: users.id }).from(users).where(and(eq(users.handle, handle), ne(users.id, userId)));
-    if (taken) return "handle-taken";
-  }
   const avatar = edit.avatar === undefined ? undefined : /^[a-z0-9-]{1,24}$/.test(edit.avatar) ? edit.avatar : null;
   const changes = { name, handle, bio: edit.bio?.trim().slice(0, 200), avatar, isPublic: edit.isPublic, brainColor };
   if (Object.values(changes).every((value) => value === undefined)) return null;

@@ -1,14 +1,15 @@
 "use client";
 
-import { Feather, type LucideIcon, Maximize, Minus, Plus, Rabbit, Users, X } from "lucide-react";
+import { Feather, type LucideIcon, Check, Maximize, Minus, Plus, Rabbit, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { clearSamples, keepSamples, startConcept } from "@/app/actions";
+import { clearSamples, keepSamples } from "@/app/actions";
 import { Avatar, type Shown } from "@/components/Avatar";
-import { Badges } from "@/components/Badges";
+import { DotArt } from "@/components/Dots";
 import { NewDot } from "@/components/NewDot";
 import { RecapBanner, type RecapNews } from "@/components/RecapBanner";
+import { TopicSheet } from "@/components/TopicSheet";
 import { findable } from "@/lib/tags";
 import { Brain } from "@/components/Brain";
 import { BRAIN, layoutGraph, NODE_HEIGHT, nodeWidth, randomTopic } from "@/lib/graph";
@@ -51,7 +52,9 @@ export function GraphView({ concepts, relationships, tint, orbit = NOBODY, news,
   const [selection, setSelection] = useState<{ id: string } | null>(null); // a new object each time, so choosing it again brings it back to the front
   const [query, setQuery] = useState("");
   const areaRef = useRef<HTMLElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
+  const covered = useRef(0); // how much of the map's height the sheet covers
+  const onHeight = useCallback((height: number) => void (covered.current = height), []);
+  const close = useCallback(() => setSelection(null), []);
   const worldRef = useRef<HTMLDivElement>(null);
   const selectedId = selection?.id ?? null;
 
@@ -155,20 +158,20 @@ export function GraphView({ concepts, relationships, tint, orbit = NOBODY, news,
     return () => cancelAnimationFrame(flight.current);
   }, [look, fitted]);
 
-  // A chosen topic comes to the front. On a phone, where the details take up half the screen, it also moves to the middle.
+  // A chosen topic comes to the front. On a phone, where the details take up half the screen, it also moves to the middle. On a computer they pop up from it, and the map stays as it is.
   const chosen = useMemo(() => {
     const topic = selection && topics.find((t) => t.id === selection.id);
     return topic ? { topic, angle: facing(topic) } : null;
   }, [selection, topics]);
   const opened = useRef(false);
   useEffect(() => {
-    if (!chosen && !opened.current) return;
+    if ((!chosen && !opened.current) || window.innerWidth >= 768) return;
     opened.current = true;
     const timer = setTimeout(() => {
       const all = fitted();
       const zoom = Math.max(0.9, all.zoom);
-      flyTo(chosen && window.innerWidth < 768 ? { x: 0, y: -project(chosen.topic, { turn: chosen.angle, tilt: REST_TILT }).y * zoom - (panelRef.current?.offsetHeight ?? 0) / 2, zoom } : all);
-    }, 60); // once the details have changed the map's size
+      flyTo(chosen ? { x: 0, y: -project(chosen.topic, { turn: chosen.angle, tilt: REST_TILT }).y * zoom - covered.current / 2, zoom } : all);
+    }, 60); // once the details are there
     return () => clearTimeout(timer);
   }, [chosen, fitted, flyTo]);
 
@@ -276,8 +279,8 @@ export function GraphView({ concepts, relationships, tint, orbit = NOBODY, news,
     : [];
 
   return (
-    <div className={`flex flex-col ${visiting ? "h-full" : "h-[calc(100dvh-var(--bottom-nav))] md:h-dvh"}`}>
-      {!visiting && <div className="relative z-10 flex flex-wrap items-center gap-3 px-4 py-3 md:px-6 md:py-4">
+    <div className={`relative flex flex-col overflow-clip ${visiting ? "h-full" : "h-[calc(100dvh-var(--bottom-nav))] md:h-dvh"}`}>
+      {!visiting && <div className="relative z-15 flex flex-wrap items-center gap-3 px-4 py-3 md:px-6 md:py-4">
         <h1 className="display mr-3 text-[28px] leading-[34px] max-md:w-full">Brain</h1>
         <div className="relative min-w-52 flex-1 md:max-w-xs">
           <input
@@ -289,7 +292,7 @@ export function GraphView({ concepts, relationships, tint, orbit = NOBODY, news,
             className="field !min-h-11"
           />
           {matches.length > 0 && (
-            <ul className="absolute inset-x-0 top-full mt-1 overflow-hidden rounded-[14px] bg-panel shadow-lg">
+            <ul className="absolute z-10 inset-x-0 top-full mt-1 overflow-hidden rounded-[14px] bg-panel shadow-lg">
               {matches.map((c) => (
                 <li key={c.id}>
                   <button type="button" onClick={() => choose(c.id)} className="flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 text-left hover:bg-chip">
@@ -302,22 +305,18 @@ export function GraphView({ concepts, relationships, tint, orbit = NOBODY, news,
           )}
         </div>
         {main && <p className="text-sm text-muted">{`Showing the ${main.size} most connected of ${concepts.length} topics.`}</p>}
-        {concepts.some((c) => c.isSample) && (
-          <form action={clearSamples} className="flex items-center gap-1 text-sm text-soft">
-            These are examples, to show how Curio works.
-            <ExamplesButtons />
-          </form>
-        )}
-        <p className="ml-auto hidden text-xs text-muted md:block">
-          {concepts.filter((c) => !c.exploreLater).length} concepts · {relationships.length} connections · dashed = not connected yet
-        </p>
-        <Link href="/people" transitionTypes={["nav-forward"]} aria-label="Visit other brains" title="Visit other brains" className="icon-button -order-1 max-md:absolute max-md:top-2 max-md:right-3 md:order-none md:-mx-2">
+        <Link href="/people" transitionTypes={["nav-forward"]} aria-label="Visit other brains" title="Visit other brains" className="icon-button -order-1 max-md:absolute max-md:top-2 max-md:right-3 md:order-last md:ml-auto">
           <Users aria-hidden="true" size={23} />
         </Link>
-        {news && <RecapBanner news={news} />}
+        {news && (
+          <div className="w-full md:max-w-md">
+            <RecapBanner news={news} />
+          </div>
+        )}
       </div>}
 
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-clip md:flex-row">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {!visiting && concepts.some((c) => c.isSample) && <Examples concepts={concepts} />}
         <section
           ref={areaRef}
           aria-label="Knowledge graph"
@@ -358,7 +357,7 @@ export function GraphView({ concepts, relationships, tint, orbit = NOBODY, news,
               const personal = topic.status === "personal";
               const look = active ? "bg-fill text-on-fill" : topic.exploreLater ? "bg-raised text-soft" : personal ? "bg-personal-tint text-personal" : topic.connected ? "bg-tint text-ink" : "border border-dashed border-line text-muted";
               return (
-                <button key={topic.id} type="button" data-part={`topic-${topic.id}`} onClick={() => choose(topic.id)} aria-pressed={active} className="absolute top-0 left-0 cursor-pointer rounded-full bg-bg">
+                <button key={topic.id} type="button" data-part={`topic-${topic.id}`} onClick={() => choose(topic.id)} aria-pressed={active} className={`absolute top-0 left-0 cursor-pointer rounded-full bg-bg ${active ? "md:invisible" : ""}`}>
                   <span className={`flex h-11 items-center gap-1.5 rounded-full px-4 text-sm whitespace-nowrap ${active || topic.isMaster ? "font-semibold" : ""} ${look}`}>
                     {topic.exploreLater && <Rabbit role="img" aria-label="Rabbit Hole:" size={15} className="flex-none text-accent" />}
                     {personal && !topic.exploreLater && <Feather role="img" aria-label="Personal view:" size={14} className="flex-none" />}
@@ -369,96 +368,75 @@ export function GraphView({ concepts, relationships, tint, orbit = NOBODY, news,
             })}
           </div>
           {arriving && <NewDot key={arriving} onLand={land} />}
+          <MapKey concepts={all} connections={relationships.length} />
           <div className="absolute right-4 bottom-4 flex flex-col overflow-hidden rounded-[14px] bg-panel text-accent max-md:hidden">
             <MapButton label="Zoom in" Icon={Plus} onClick={() => zoomButton(1.25)} />
             <MapButton label="Zoom out" Icon={Minus} onClick={() => zoomButton(0.8)} />
             <MapButton label="Fit view" Icon={Maximize} onClick={() => flyTo(fitted())} />
           </div>
         </section>
-
-        {selected && (
-          <aside ref={panelRef} aria-label="Concept details" inert={!selectedId} data-closing={selectedId ? undefined : ""} className="details flex flex-none flex-col gap-4 overflow-y-auto bg-panel p-5 max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-10 max-md:max-h-[66%] max-md:rounded-t-[28px] max-md:shadow-[0_-6px_24px_rgb(0_0_0/0.16)] md:data-closing:hidden md:w-[360px] md:rounded-none md:p-6">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="display text-[32px] leading-[38px]">{selected.title}</h2>
-                <button type="button" aria-label="Close" onClick={() => setSelection(null)} className="-mt-1 -mr-2 flex size-11 flex-none cursor-pointer items-center justify-center rounded-full text-accent hover:bg-raised">
-                  <X aria-hidden="true" size={22} />
-                </button>
-              </div>
-              <p className="text-soft">{selected.shortDescription || "No description yet"}</p>
-              <Badges status={selected.status} tags={selected.tags} linked={!visiting} />
-            </div>
-            {selected.images.length > 0 && (
-              <div className="-mx-5 flex flex-none gap-2.5 overflow-x-auto px-5 md:-mx-6 md:px-6">
-                {selected.images.map((id, index) => (
-                  <a key={id} href={`/images/${id}`} target="_blank" rel="noreferrer" className={selected.images.length === 1 ? "w-full" : "flex-none"}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- private, so Next.js can't resize it */}
-                    <img src={`/images/${id}`} alt={`${selected.title}, image ${index + 1}`} className={`h-40 rounded-[16px] bg-raised object-cover ${selected.images.length === 1 ? "w-full" : "w-52"}`} />
-                  </a>
-                ))}
-              </div>
-            )}
-            {selected.exploreLater ? (
-              <p className="text-muted">One of your Rabbit Holes. Starting it makes it a Master topic.</p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                <h3 className="eyebrow">Connections</h3>
-                {connections.length === 0 && <p className="text-muted">{selected.isMaster ? "No curios yet." : "Not connected yet."}</p>}
-                {connections.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => c.other && choose(c.other.id)}
-                    className="flex cursor-pointer flex-col gap-0.5 rounded-[10px] bg-raised p-3 text-left hover:bg-chip"
-                  >
-                    <span className="text-xs text-muted">{c.outgoing ? `${c.type} →` : `← ${c.type}`}</span>
-                    <span>{c.other?.title}</span>
-                    {c.explanation && <span className="text-xs text-muted">{c.explanation}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="mt-auto flex gap-2 pt-2">
-              {visiting ? null : selected.exploreLater ? (
-                <form action={startConcept.bind(null, selected.id)} className="flex flex-1">
-                  <StartButton />
-                </form>
-              ) : (
-                <Link href={`/concepts/${selected.id}#connections`} transitionTypes={["nav-forward"]} className="btn btn-outline flex-1">
-                  Connect
-                </Link>
-              )}
-              <Link href={topicHref(selected.id)} transitionTypes={["nav-forward"]} className="btn btn-secondary flex-1 !px-3 whitespace-nowrap">
-                {visiting ? "Open topic" : "Open full note"}
-              </Link>
-            </div>
-          </aside>
-        )}
       </div>
+      {selected && <TopicSheet topic={selected} connections={connections} open={selectedId !== null} href={topicHref(selected.id)} visiting={!!visiting} onGo={choose} onClose={close} onHeight={onHeight} />}
     </div>
+  );
+}
+
+/** Says which topics someone new didn't add themselves, and what to do with them. */
+function Examples({ concepts }: { concepts: GraphConcept[] }) {
+  const samples = concepts.filter((c) => c.isSample);
+  const holes = samples.every((c) => c.exploreLater);
+  return (
+    <form action={clearSamples} className="z-10 mx-4 mb-2 flex max-w-md flex-none overflow-hidden rounded-[22px] bg-panel md:mx-6 xl:absolute xl:bottom-20 xl:left-5 xl:m-0 xl:w-[290px] xl:flex-col xl:shadow-[0_6px_18px_rgb(0_0_0/0.16)]">
+      <div className="relative w-24 flex-none bg-tint text-accent xl:h-24 xl:w-full">
+        <DotArt words="The Voynich manuscript" form="hole" gap={8} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 p-4">
+        <h2 className="display text-[23px] leading-7">{!holes ? "Some examples to start" : samples.length === 1 ? "A Rabbit Hole to start" : "Two Rabbit Holes to start"}</h2>
+        <p className="text-[13px] leading-[19px] text-soft">{holes ? "Curious things to look into later. We picked these, so keep them or clear them out." : "We added these to show how Curio works. Keep them or clear them out."}</p>
+        <ExamplesButtons />
+      </div>
+    </form>
   );
 }
 
 function ExamplesButtons() {
   const { pending } = useFormStatus();
   return (
-    <>
-      <button type="submit" formAction={keepSamples} disabled={pending} className="min-h-11 cursor-pointer px-2 font-semibold text-accent">
+    <div className="mt-2 flex gap-2">
+      <button type="submit" formAction={keepSamples} disabled={pending} className="btn btn-outline flex-1 !gap-1.5 !px-3">
+        <Check aria-hidden="true" size={17} />
         Keep
       </button>
-      <button type="submit" disabled={pending} className="min-h-11 cursor-pointer px-2 font-semibold text-accent">
+      <button type="submit" disabled={pending} className="btn btn-secondary flex-1 !gap-1.5 !px-3">
+        <Trash2 aria-hidden="true" size={16} />
         Remove
       </button>
-    </>
+    </div>
   );
 }
 
-function StartButton() {
-  const { pending } = useFormStatus();
+/** What is on the map, and what each look of it means. */
+function MapKey({ concepts, connections }: { concepts: (GraphConcept & { connected: boolean })[]; connections: number }) {
+  const topics = concepts.filter((c) => !c.exploreLater);
+  const holes = concepts.length - topics.length;
+  const loose = topics.filter((c) => !c.connected && c.status !== "personal").length;
+  const personal = topics.filter((c) => c.status === "personal").length;
+  const parts = [
+    { count: topics.length, one: "concept", many: "concepts", mark: <span className="h-3 w-5 rounded-full bg-tint ring-1 ring-accent/40" /> },
+    { count: connections, one: "connection", many: "connections", mark: <span className="h-0.5 w-5 bg-line" /> },
+    { count: loose, one: "not connected yet", many: "not connected yet", mark: <span className="h-3 w-5 rounded-full border border-dashed border-muted" /> },
+    { count: personal, one: "personal view", many: "personal views", mark: <Feather size={14} className="text-personal" /> },
+    { count: holes, one: "Rabbit Hole", many: "Rabbit Holes", mark: <Rabbit size={15} className="text-accent" /> },
+  ].filter((part) => part.count > 0);
   return (
-    <button type="submit" disabled={pending} className="btn btn-primary flex-1 !px-3 whitespace-nowrap">
-      Start exploring
-    </button>
+    <ul aria-label="What is on the map" className="pointer-events-none absolute bottom-4 left-5 flex max-w-[calc(100%-7rem)] flex-wrap gap-x-5 gap-y-1.5 rounded-[18px] bg-panel px-4 py-3 text-xs text-soft max-md:hidden">
+      {parts.map(({ count, one, many, mark }) => (
+        <li key={many} className="flex items-center gap-2 whitespace-nowrap">
+          <span aria-hidden="true" className="flex items-center">{mark}</span>
+          {count} {count === 1 ? one : many}
+        </li>
+      ))}
+    </ul>
   );
 }
 

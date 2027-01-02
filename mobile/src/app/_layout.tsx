@@ -63,7 +63,7 @@ function Screens() {
   const high = (part: number) => [Platform.OS === "ios" ? 1 : part];
   return (
     <Stack screenOptions={{ ...clock(scheme === "dark" ? "light" : "dark"), headerShown: false, animation: "ios_from_right", contentStyle: { backgroundColor: color.bg } }}>
-      <Stack.Protected guard={!!session} redirectTo="sign-in">
+      <Stack.Protected guard={!!session && !session.welcome} redirectTo="welcome">
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
         <Stack.Screen name="capture" options={{ presentation: "formSheet", sheetAllowedDetents: high(0.94), sheetCornerRadius: 28, contentStyle: { backgroundColor: color.panel } }} />
@@ -75,12 +75,12 @@ function Screens() {
           <Stack.Screen key={name} name={name} options={name === "recap/[period]" ? clock("light") : undefined} />
         ))}
       </Stack.Protected>
-      <Stack.Protected guard={!!session && SYNAPSE} redirectTo="(tabs)">
+      <Stack.Protected guard={!!session && !session.welcome && SYNAPSE} redirectTo="(tabs)">
         <Stack.Screen name="new-post" />
         <Stack.Screen name="post/[id]" />
       </Stack.Protected>
-      <Stack.Protected guard={!session} redirectTo="(tabs)">
-        <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
+      <Stack.Protected guard={!session || !!session.welcome} redirectTo="(tabs)">
+        <Stack.Screen name="welcome" options={{ animation: "fade" }} />
       </Stack.Protected>
     </Stack>
   );

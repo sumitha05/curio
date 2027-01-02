@@ -110,6 +110,8 @@ export type Graph = {
 };
 
 const MESSAGES: Record<string, string> = {
+  "same-topic": "That’s the one you just added. What else does it make you wonder about?",
+  "sign-in-failed": "Sign-in didn’t work. Please try again.",
   offline: "Can’t reach Curio. Check your internet connection and try again.",
   title: "Add a title first.",
   missing: "Pick a concept and a relationship.",

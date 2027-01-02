@@ -35,7 +35,7 @@ const SCREENS: { image: StaticImageData; alt: string; title: string; text: strin
 export default async function Home() {
   const signedIn = (await getUserEmail()) !== null;
   const email = process.env.CONTACT_EMAIL;
-  const web = signedIn ? "/universe" : "/signin";
+  const web = signedIn ? "/universe" : "/welcome";
   const asked = await headers();
   const phone = /iPhone|iPod/.test(asked.get("user-agent") ?? "") ? "iphone" : /Android/.test(asked.get("user-agent") ?? "") ? "android" : null;
   // A phone is offered its own way first, and only that one at the top.
@@ -51,7 +51,7 @@ export default async function Home() {
           <Logo className="size-8 text-accent" />
           <span className="display text-[28px] leading-8">Curio</span>
         </Link>
-        <Link href={web}>{signedIn ? "Open your brain" : "Sign in"}</Link>
+        <Link href={signedIn ? "/universe" : "/signin"}>{signedIn ? "Open your brain" : "Sign in"}</Link>
       </header>
       <main>
         <BrainStory start={start} signedIn={signedIn} />

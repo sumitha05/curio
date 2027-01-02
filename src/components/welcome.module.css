@@ -1,0 +1,53 @@
+/* Each step takes the place of the one before, and the topics grow out of the brain. */
+.step {
+  animation: in 0.7s cubic-bezier(0.32, 0.72, 0, 1) 0.35s backwards;
+}
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+.fade {
+  transition: opacity 0.35s ease;
+}
+.soft {
+  animation: appear 0.5s ease 0.2s backwards;
+}
+/* The brain glides to each new place and size. */
+.stage[data-glides],
+.stage[data-glides] .brain {
+  transition: transform 1.15s cubic-bezier(0.5, 0, 0.15, 1);
+}
+.pill {
+  animation: pop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.line {
+  stroke: currentColor;
+  stroke-width: 2;
+  opacity: 0.55;
+  animation: appear 0.9s ease 0.2s backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step,
+  .soft,
+  .pill,
+  .line {
+    animation: none;
+  }
+  .stage[data-glides],
+  .stage[data-glides] .brain {
+    transition: none;
+  }
+}

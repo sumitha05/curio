@@ -19,6 +19,7 @@ export const users = pgTable("users", {
   plan: text("plan").$type<"free" | "pro">().notNull().default("free"),
   planUntil: timestamp("plan_until", { withTimezone: true }),
   brainColor: text("brain_color"),
+  welcomedAt: timestamp("welcomed_at", { withTimezone: true }), // when they finished or skipped the welcome
   createdAt: createdAt(),
 });
 

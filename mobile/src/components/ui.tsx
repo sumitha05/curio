@@ -49,7 +49,7 @@ const useLooks = makeStyles((color) =>
 );
 const TONES = { primary: "onFill", secondary: "ink", tinted: "accent", quiet: "muted", white: "ink", glass: "onFill" } as const;
 
-export function Button({ title, look = "secondary", busy, disabled, onPress, style }: { title: string; look?: keyof typeof TONES; busy?: boolean; disabled?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+export function Button({ title, icon, look = "secondary", busy, disabled, onPress, style }: { title: string; icon?: ReactNode; look?: keyof typeof TONES; busy?: boolean; disabled?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
   const color = useColor();
   const styles = useStyles();
   const box = useLooks()[look];
@@ -67,7 +67,12 @@ export function Button({ title, look = "secondary", busy, disabled, onPress, sty
       }}
       style={({ pressed }) => [styles.button, box, (pressed || off) && { opacity: 0.6 }, style]}
     >
-      {busy ? <ActivityIndicator color={ink} /> : <Txt bold style={{ color: ink }}>{title}</Txt>}
+      {busy ? <ActivityIndicator color={ink} /> : (
+        <>
+          {icon}
+          <Txt bold style={{ color: ink }}>{title}</Txt>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -133,7 +138,7 @@ export function Loading({ error, retry }: { error?: unknown; retry: () => void }
 
 const useStyles = makeStyles((color) =>
   StyleSheet.create({
-    button: { minHeight: 50, borderRadius: 25, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
+    button: { minHeight: 50, flexDirection: "row", gap: 10, borderRadius: 25, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
     field: { minHeight: 50, borderRadius: 14, borderWidth: 2, borderColor: "transparent", backgroundColor: color.field, paddingHorizontal: 14, paddingVertical: 10, fontFamily: font.body, fontSize: 15, color: color.ink },
     multiline: { minHeight: 76, textAlignVertical: "top" },
     notice: { borderRadius: 14, backgroundColor: color.chip, paddingHorizontal: 16, paddingVertical: 12 },

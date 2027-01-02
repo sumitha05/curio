@@ -257,13 +257,58 @@ body {
     }
   }
 }
+/* The chosen topic (see TopicSheet). On a phone only the top of its sheet, as tall as what is in it, is above the edge. */
 .details {
+  translate: 0 calc(100% - var(--shown, 0px) + var(--pulled, 0px));
   transition: translate 0.5s var(--ios);
-  &[data-closing] {
-    translate: 0 100%;
+  &[data-dragging] {
+    transition: none;
   }
-  @starting-style {
-    translate: 0 100%;
+}
+/* On a computer it grows from the end of the line that comes out of the topic. */
+@media (width >= 48rem) {
+  /* What is behind it goes soft. Firefox doesn't show a backdrop-filter here. */
+  :has(> .topic-pop) > :not(.topic-pop) {
+    transition: filter 0.3s;
+  }
+  :has(> .topic-pop[data-open]) > :not(.topic-pop) {
+    filter: blur(6px);
+  }
+  .topic-pop {
+    .wash,
+    .name {
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .details {
+      inset: 50% auto auto var(--card-x);
+      height: var(--shown);
+      translate: 0 -50%;
+      scale: 0.2;
+      opacity: 0;
+      transform-origin: 0 50%;
+      transition:
+        scale 0.3s var(--ios),
+        opacity 0.2s,
+        height 0.45s var(--ios),
+        left 0.45s var(--ios);
+    }
+    &[data-open] {
+      .wash {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .name {
+        opacity: 1;
+        transition-duration: 0.12s;
+      }
+      .details {
+        scale: 1;
+        opacity: 1;
+        transition-duration: 0.5s, 0.25s, 0.45s, 0.45s;
+        transition-delay: 0.14s, 0.14s, 0s, 0s;
+      }
+    }
   }
 }
 @media (width >= 48rem) {
@@ -276,11 +321,21 @@ body {
       opacity: 0;
     }
   }
-  .details {
-    @starting-style {
-      translate: 100% 0;
-    }
-  }
+}
+
+/* The sidebar's curve (see Nav). Something on it has a place from 0 to 1, and what glides to another place follows the curve. */
+@property --at {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0.5;
+}
+.on-curve {
+  position: absolute;
+  top: calc(var(--at) * 100%);
+  left: calc(164px - 104px * (1 - 2 * var(--at)) * (1 - 2 * var(--at)));
+}
+.on-curve-glide {
+  transition: --at 0.6s var(--ios);
 }
 
 /* Changing pages (see PageTransition). The tab bar and sidebar stay still on top. */
@@ -374,8 +429,28 @@ body {
 ::view-transition-group(.sheet-out) {
   z-index: 20;
 }
-/* A whole-page slide is too much movement on a large screen. */
+/* On a large screen the sidebar's pages are above and below each other, so they move up and down like one long strip:
+   edge to edge and without fading, so nothing empty shows between them. Opening a concept moves less there, since a
+   whole-page slide to the side is too much. */
 @media (width >= 48rem) {
+  ::view-transition-new(.tab-right-in),
+  ::view-transition-new(.tab-left-in) {
+    --shift: 0 100vh;
+    /* Only the part that will be on screen: the rest of a long page would cover the one that is leaving. */
+    clip-path: inset(0 0 calc(100% - 100vh) 0);
+    animation: slide-from 0.6s var(--ios) both;
+  }
+  ::view-transition-old(.tab-right-out),
+  ::view-transition-old(.tab-left-out) {
+    --shift: 0 -100vh;
+    animation: slide-to 0.6s var(--ios) both;
+  }
+  ::view-transition-new(.tab-left-in) {
+    --shift: 0 -100vh;
+  }
+  ::view-transition-old(.tab-left-out) {
+    --shift: 0 100vh;
+  }
   ::view-transition-new(.nav-forward-in) {
     --shift: 70px;
     animation:
@@ -407,8 +482,17 @@ body {
       fade-to 0.2s ease-out both;
   }
 }
+/* The copy of the old page that leaves in Firefox (see Glide): only the whole of it moves. */
+.leaving-page,
+.leaving-page * {
+  animation: none !important;
+  transition: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
+  :has(> .topic-pop) > :not(.topic-pop),
+  .topic-pop *,
   .glide,
+  .on-curve-glide,
   .segment-on,
   .details,
   .sheet,

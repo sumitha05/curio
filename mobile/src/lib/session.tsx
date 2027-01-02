@@ -12,7 +12,8 @@ import { setApiSession } from "@/lib/request";
 const KEY = "curio-session";
 const REDIRECT = "curio://signed-in";
 
-export type Session = { email: string; token: string };
+/** `welcome` is set for someone new, until what they entered in the welcome is kept. */
+export type Session = { email: string; token: string; welcome?: boolean };
 export type Method = "google" | "github";
 
 const base64url = (value: string) => value.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -51,7 +52,7 @@ async function signInWithGoogle(): Promise<Session | null | "unavailable"> {
   return idToken ? api<Session>("/token/google", "POST", { idToken }) : "unavailable";
 }
 
-type Value = { session: Session | null; loading: boolean; signIn: (method: Method) => Promise<void>; signOut: () => void };
+type Value = { session: Session | null; loading: boolean; /** `first` is done before the signed-in screens open. */ signIn: (method: Method, first?: (session: Session) => Promise<unknown>) => Promise<Session | null>; signOut: () => void; endWelcome: () => void };
 const SessionContext = createContext<Value | null>(null);
 
 export function useSession() {
@@ -84,9 +85,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
   }, [end]);
 
   const start = useCallback(
-    (next: Session) => {
+    async (next: Session, first?: (session: Session) => Promise<unknown>) => {
       setApiSession(next.token, expired);
       openOffline(next.email);
+      await first?.(next);
       setSession(next);
     },
     [expired],
@@ -95,22 +97,32 @@ export function SessionProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     SecureStore.getItemAsync(KEY)
       .then((saved) => {
-        if (saved) start(JSON.parse(saved) as Session);
+        if (saved) return start(JSON.parse(saved) as Session);
       })
       .catch(() => {}) // unreadable: ask to sign in again
       .finally(() => setLoading(false));
   }, [start]);
 
   const signIn = useCallback(
-    async (method: Method) => {
+    async (method: Method, first?: (session: Session) => Promise<unknown>) => {
       let next = method === "google" ? await signInWithGoogle() : "unavailable";
       if (next === "unavailable") next = await signInWithBrowser(method);
-      if (!next) return;
+      if (!next) return null;
       await SecureStore.setItemAsync(KEY, JSON.stringify(next));
-      start(next);
+      await start(next, first);
+      return next;
     },
     [start],
   );
 
-  return <SessionContext value={{ session, loading, signIn, signOut }}>{children}</SessionContext>;
+  const endWelcome = useCallback(() => {
+    setSession((now) => now && { ...now, welcome: false });
+    SecureStore.getItemAsync(KEY)
+      .then(async (saved) => {
+        if (saved) await SecureStore.setItemAsync(KEY, JSON.stringify({ ...JSON.parse(saved), welcome: false }));
+      })
+      .catch(() => {});
+  }, []);
+
+  return <SessionContext value={{ session, loading, signIn, signOut, endWelcome }}>{children}</SessionContext>;
 }

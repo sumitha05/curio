@@ -299,7 +299,7 @@ export function BrainStory({ start, signedIn }: { start: ReactNode; signedIn: bo
             ) : (
               <>
                 {mine.length === 1 ? "There it is. " : `${mine.length} thoughts already. `}
-                <Link href={signedIn ? "/universe" : "/signin"}>{signedIn ? "Open your brain" : "Start a brain that remembers"}</Link>
+                <Link href={signedIn ? "/universe" : "/welcome"}>{signedIn ? "Open your brain" : "Start a brain that remembers"}</Link>
               </>
             )}
           </p>

@@ -95,7 +95,7 @@ function Editor({ me }: { me: Me }) {
       </ScrollView>
       <View style={{ gap: 8 }}>
         <Label>Name</Label>
-        <Field accessibilityLabel="Name" placeholder="What others call you" maxLength={50} value={name} onChangeText={setName} />
+        <Field accessibilityLabel="Name" placeholder="What others call you" autoCorrect={false} maxLength={50} value={name} onChangeText={setName} />
       </View>
       <View style={{ gap: 8 }}>
         <Label>Username</Label>

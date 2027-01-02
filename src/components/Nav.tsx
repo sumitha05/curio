@@ -3,7 +3,9 @@
 import { Brain, CircleUserRound, Compass, Lightbulb, Plus } from "lucide-react";
 import Link from "next/link";
 import { useSelectedLayoutSegment } from "next/navigation";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
+import { CurveShade } from "./CurveShade";
+import { moveNext } from "./Glide";
 import { Logo } from "./Logo";
 
 const items = [
@@ -31,36 +33,61 @@ function useTabs() {
   const [pressed, setPressed] = useState<{ from: string | null; index: number } | null>(null);
   const current = items.findIndex((item) => item.href === `/${HOME[segment ?? ""] ?? segment}`);
   const active = pressed && pressed.from === segment ? pressed.index : current;
-  const link = (index: number) => ({
-    href: items[index].href,
-    "aria-current": index === active ? ("page" as const) : undefined,
-    transitionTypes: [index > current ? "tab-right" : "tab-left"],
-    onNavigate: () => setPressed({ from: segment, index }),
-  });
+  const link = (index: number) => {
+    // The page comes from the side its tab is on. Back to the tab's own page from one inside it: the half the tab is in.
+    const move = (index === current ? index >= items.length / 2 : index > current) ? "tab-right" : "tab-left";
+    return {
+      href: items[index].href,
+      "aria-current": index === active ? ("page" as const) : undefined,
+      transitionTypes: [move],
+      onNavigate: () => {
+        moveNext(move);
+        setPressed({ from: segment, index });
+      },
+    };
+  };
   return { active, link, segment };
 }
 
+// The sidebar ends in one long curve, and the pages are dots on it, like the ones in Curio's mark. These are their places
+// on the curve: 0 is the top of the window and 1 the bottom. Quick Capture is the big one in the middle.
+const ON_CURVE = [0.22, 0.36, 0.64, 0.78];
+const at = (place: number) => ({ "--at": place }) as CSSProperties;
+
 export function Sidebar() {
-  const { active, link } = useTabs();
+  const { active, link, segment } = useTabs();
+  const dot = (index: number) => {
+    const { href, label, Icon } = items[index];
+    const on = index === active;
+    return (
+      <Link key={href} {...link(index)} style={at(ON_CURVE[index])} className={`on-curve group flex h-12 translate-x-[calc(-100%+23px)] -translate-y-1/2 items-center gap-2.5 rounded-full pl-3 ${on ? "font-semibold text-ink" : "text-muted hover:text-ink"}`}>
+        {label}
+        <span className={`glide flex size-[46px] items-center justify-center rounded-full ${on ? "text-on-fill" : "bg-raised text-soft group-hover:bg-chip"}`}>
+          <Icon aria-hidden="true" size={20} />
+        </span>
+      </Link>
+    );
+  };
   return (
-    <nav aria-label="Main" className="hidden w-60 flex-none flex-col gap-6 bg-panel px-4 py-6 [view-transition-name:sidebar] md:sticky md:top-0 md:flex md:h-dvh">
-      <Link {...link(0)} aria-current={undefined} className="display flex items-center gap-3 px-2 text-[25px]">
-        <Logo className="h-7" />
+    <nav aria-label="Main" className="curve relative z-20 hidden w-(--sidebar) flex-none [view-transition-name:sidebar] md:sticky md:top-0 md:block md:h-dvh">
+      <svg aria-hidden="true" viewBox="0 0 164 100" preserveAspectRatio="none" className="absolute inset-y-0 left-0 h-full w-[164px] overflow-visible">
+        <CurveShade id="sidebar" />
+        <path d="M0 0H60Q268 50 60 100H0Z" fill="url(#sidebar-fill)" />
+        <path d="M60 0Q268 50 60 100" fill="none" vectorEffect="non-scaling-stroke" strokeWidth={2} stroke="url(#sidebar-line)" />
+      </svg>
+      <Link {...link(0)} aria-current={undefined} className="display absolute top-5 left-4 flex flex-col gap-1.5 text-[22px] leading-6">
+        <Logo className="h-9 self-start text-accent" />
         Curio
       </Link>
-      <Link href="/capture" className="btn btn-primary">
-        <Plus aria-hidden="true" size={18} />
+      {active >= 0 && <span aria-hidden="true" style={at(ON_CURVE[active])} className="on-curve on-curve-glide size-[54px] -translate-1/2 rounded-full bg-fill shadow-[0_0_26px_2px_color-mix(in_srgb,var(--fill)_60%,transparent)]" />}
+      {[0, 1].map(dot)}
+      <Link href="/capture" aria-current={segment === "capture" ? "page" : undefined} style={at(0.5)} className="on-curve group flex h-[68px] translate-x-[calc(-100%+34px)] -translate-y-1/2 items-center gap-2.5 rounded-full pl-2 font-semibold whitespace-nowrap text-ink">
         Quick Capture
+        <span className="flex size-[68px] items-center justify-center rounded-full bg-fill text-on-fill shadow-[0_6px_24px_rgb(0_0_0/0.25)] transition-transform duration-200 group-hover:scale-106 group-active:scale-95">
+          <Plus aria-hidden="true" size={28} />
+        </span>
       </Link>
-      <div className="relative flex flex-col gap-1">
-        {active >= 0 && <span aria-hidden="true" className="glide absolute inset-x-0 h-11 rounded-full bg-fill" style={{ top: `${active * 3}rem` }} />}
-        {items.map((item, index) => (
-          <Link key={item.href} {...link(index)} className={`glide relative flex h-11 items-center gap-3 rounded-full px-4 ${index === active ? "font-semibold text-on-fill" : "text-muted hover:text-ink"}`}>
-            <item.Icon aria-hidden="true" size={18} />
-            {item.label}
-          </Link>
-        ))}
-      </div>
+      {[2, 3].map(dot)}
     </nav>
   );
 }

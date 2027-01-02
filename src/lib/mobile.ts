@@ -5,6 +5,7 @@ import { decode, encode } from "next-auth/jwt";
 import { isAllowed } from "@/auth";
 import { LimitError } from "@/lib/limits";
 import { authConfigured, getUserId, userIdForEmail } from "@/lib/user";
+import { needsWelcome } from "@/lib/welcome";
 
 // How the phone app signs in. Google does not allow its sign-in inside an app, so:
 //  1. The app makes a random verifier, keeps it, and opens /app-signin with its hash in the browser.
@@ -42,8 +43,8 @@ export async function exchangeCode(code: string, verifier: string) {
 
 async function createSession(email: string) {
   if (!isAllowed(email)) return null;
-  await userIdForEmail(email); // so the account is ready before the app asks for several things at once
-  return { email, token: await encode({ ...TOKEN, secret: secret(), token: { email } }) };
+  const userId = await userIdForEmail(email); // so the account is ready before the app asks for several things at once
+  return { email, welcome: await needsWelcome(userId), token: await encode({ ...TOKEN, secret: secret(), token: { email } }) };
 }
 
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -61,7 +62,8 @@ export async function exchangeGoogleToken(idToken: string, keys: JWTVerifyGetKey
   }
 }
 
-async function apiUserId(request: Request): Promise<string | null> {
+/** Who asks, or null when they aren’t signed in. */
+export async function apiUserId(request: Request): Promise<string | null> {
   // Local development without sign-in set up uses the same dev user as the website.
   if (!authConfigured) return getUserId();
   const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
